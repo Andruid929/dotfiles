@@ -16,7 +16,7 @@ public final class FilePaths {
     /**
      * The app's folder in the user's Documents folder, holding the save, log and config files.
      */
-    public static final Path APP_FOLDER_DIR = PathFinder.getDocumentsFolder().resolve(APP_FOLDER_NAME);
+    public static final Path APP_FOLDER_DIR = PathFinder.getDocumentsFolder().resolve(APP_NAME);
 
     /**
      * The folder for sync credentials, with one subfolder per provider. It is in the local app data folder
@@ -62,7 +62,7 @@ public final class FilePaths {
      */
     @NotNull
     private static Path syncDirPath() {
-        return PathFinder.getLocalAppDataFolder().resolve(APP_FOLDER_NAME);
+        return PathFinder.getLocalAppDataFolder().resolve(APP_NAME);
     }
 
 }

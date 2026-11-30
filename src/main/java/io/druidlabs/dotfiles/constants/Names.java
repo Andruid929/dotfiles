@@ -6,14 +6,11 @@ package io.druidlabs.dotfiles.constants;
 public final class Names {
 
     /**
-     * The app's display name.
+     * The app's name. It also names the app's folders, both in Documents and in the local app data folder, and the
+     * folder and save file sync keeps on Drive, so changing it would make every existing save, login and synced copy
+     * look missing. Never change it.
      */
-    public static final String APP_NAME = "Dotfiles";
-
-    /**
-     * The name of the app's folders, both in Documents and in the app data folder.
-     */
-    public static final String APP_FOLDER_NAME = "dotfiles";
+    public static final String APP_NAME = "dotfiles";
 
     /**
      * The name of the folder for the backups push and pull take before replacing anything.

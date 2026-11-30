@@ -18,6 +18,14 @@ import io.github.andruid929.leutils.wora.PathFinder;
  */
 class FilePathsTest {
 
+    /**
+     * The app folder holds the save file, so renaming it would make every saved dotfile look gone.
+     */
+    @Test
+    void appFolderDir_shouldStayWhereEarlierBuildsKeptTheSaveFile() {
+        assertEquals(PathFinder.getDocumentsFolder().resolve("dotfiles"), FilePaths.APP_FOLDER_DIR);
+    }
+
     @Test
     @EnabledOnOs(OS.LINUX)
     void syncSecureDir_onLinux_shouldStayWhereEarlierBuildsKeptLogins() {

@@ -33,18 +33,18 @@ public abstract class CommandAction implements Callable<Integer> {
     boolean help = false;
 
     /**
-     * Trims a path given by the user, expands a leading {@code ~} and normalises it.
+     * Trims a path given by the user, expands a leading {@code ~}, resolves a relative path against the current
+     * folder and normalises it. Every path a user types must go through this, so a relative path means the same
+     * file to every command.
      *
      * @param path the path to sanitise.
-     * @return the sanitised path.
+     * @return the full, sanitised path.
      */
     @NotNull
     protected final String sanitise(@NotNull String path) {
-        String expandedPath = PathUtil.expandPath(path.trim());
+        Path currentFolder = Path.of("").toAbsolutePath();
 
-        Path normalised = Path.of(expandedPath).normalize();
-
-        return normalised.toString();
+        return PathUtil.resolveUserPath(path, currentFolder).toString();
     }
 
     /**

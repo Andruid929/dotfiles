@@ -10,7 +10,6 @@ import java.nio.file.Path;
 import io.druidlabs.dotfiles.Worker;
 import io.druidlabs.dotfiles.util.ExceptionUtil;
 import io.druidlabs.dotfiles.util.UserNotification;
-import io.github.andruid929.leutils.wora.PathFinder;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.ExitCode;
 import picocli.CommandLine.Option;
@@ -119,7 +118,7 @@ public final class PlaceCommand extends CommandAction {
 
     /**
      * Works out where to place the file. Without {@code -p} it is the saved path. A trailing {@code #} places the
-     * saved filename in the given folder, and a bare name with no folder is resolved against the home folder.
+     * saved filename in the given folder. A relative path is resolved against the current folder.
      *
      * @param def the saved path.
      * @return the path to place the file at.
@@ -131,21 +130,12 @@ public final class PlaceCommand extends CommandAction {
 
         String stringPath = sanitise(pathOverride);
 
-        Path fullPath;
-
         if (stringPath.endsWith("#")) {
             String pathWithoutHash = stringPath.substring(0, stringPath.length() - 1);
 
-            fullPath = Path.of(pathWithoutHash).resolve(def.getFileName());
-
-        } else {
-            fullPath = Path.of(stringPath);
+            return Path.of(pathWithoutHash).resolve(def.getFileName());
         }
 
-        if (!fullPath.isAbsolute() && fullPath.getParent() == null) {
-            return PathFinder.createPathFromHomeRoot(fullPath.toString());
-        }
-
-        return fullPath;
+        return Path.of(stringPath);
     }
 }

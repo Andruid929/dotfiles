@@ -1,8 +1,10 @@
 package io.druidlabs.dotfiles.util;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.File;
 import java.nio.file.Path;
@@ -22,6 +24,56 @@ class PathUtilTest {
         assertEquals(Path.of("home", "andrew", ".ssh").toString(), pathAndFile[0]);
         assertEquals(Path.of("id_rsa").toString(), pathAndFile[1]);
 
+    }
+
+    @Test
+    void getPathAndFile_withoutFolder_shouldThrow() {
+        assertThrows(IllegalArgumentException.class, () -> PathUtil.getPathAndFile(Path.of(".gitignore")));
+    }
+
+    // Running 'dotfiles save -k gitignore -f .gitignore' inside a project folder must save that project's file
+
+    @Test
+    void resolveUserPath_withBareName_shouldResolveAgainstBaseFolder(@TempDir Path project) {
+        assertEquals(project.resolve(".gitignore"), PathUtil.resolveUserPath(".gitignore", project));
+        assertEquals(project.resolve(".gitignore"), PathUtil.resolveUserPath("  .gitignore ", project));
+    }
+
+    @Test
+    void resolveUserPath_withSubfolder_shouldResolveAgainstBaseFolder(@TempDir Path project) {
+        Path expected = project.resolve(Path.of(".idea", "workspace.xml"));
+
+        assertEquals(expected, PathUtil.resolveUserPath(".idea/workspace.xml", project));
+        assertEquals(expected, PathUtil.resolveUserPath("./.idea\\workspace.xml", project));
+    }
+
+    @Test
+    void resolveUserPath_withParent_shouldResolveAgainstBaseFolderParent(@TempDir Path workspace) {
+        Path project = workspace.resolve("project");
+
+        assertEquals(workspace.resolve(".editorconfig"), PathUtil.resolveUserPath("../.editorconfig", project));
+    }
+
+    @Test
+    void resolveUserPath_withTilde_shouldIgnoreBaseFolder(@TempDir Path project) {
+        Path expected = Path.of(PathFinder.USER_HOME, ".bashrc");
+
+        assertEquals(expected, PathUtil.resolveUserPath("~/.bashrc", project));
+        assertEquals(expected, PathUtil.resolveUserPath("~\\.bashrc", project));
+        assertEquals(Path.of(PathFinder.USER_HOME), PathUtil.resolveUserPath("~", project));
+    }
+
+    @Test
+    void resolveUserPath_withAbsolutePath_shouldIgnoreBaseFolder(@TempDir Path project, @TempDir Path elsewhere) {
+        Path absolute = elsewhere.resolve("settings.json");
+
+        assertEquals(absolute, PathUtil.resolveUserPath(absolute.toString(), project));
+        assertEquals(absolute, PathUtil.resolveUserPath(elsewhere + "/sub/../settings.json", project));
+    }
+
+    @Test
+    void resolveUserPath_withRelativeBaseFolder_shouldThrow() {
+        assertThrows(IllegalArgumentException.class, () -> PathUtil.resolveUserPath(".gitignore", Path.of("project")));
     }
 
     @Test

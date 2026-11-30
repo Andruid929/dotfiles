@@ -17,29 +17,37 @@ public enum ConfigOption {
      * The provider to sync with: a {@link SyncProvider} ID, or {@link Configuration#EMPTY_CONFIG_VALUE} for none.
      */
     SYNC_PROVIDER("SyncProvider", Configuration.EMPTY_CONFIG_VALUE, "Online storage provider",
-            Validators.SYNC_PROVIDER_VALIDATOR),
+            Validators.SYNC_PROVIDER_VALIDATOR, true),
 
     /**
      * Whether config errors are written to the log file. Off by default so every command does not log the same
      * errors again.
      */
     LOG_CONFIG_ERRORS("LogConfigErrors", "false", "Write config errors to the log file (the config command always shows them)",
-            Validators.BOOLEAN_VALIDATOR);
+            Validators.BOOLEAN_VALIDATOR, false);
 
     private final String configKey;
     private final String defaultValue;
     private final String description;
 
     /**
+     * Whether the {@code config} command leaves it out of its listings. It can still be set, reset and read from the
+     * config file. Used to keep sync's config undocumented until sync is released.
+     */
+    private final boolean hidden;
+
+    /**
      * Returns a value in its canonical form, or throws {@link InvalidConfigException} if it is not valid.
      */
     private final Function<String, String> validator;
 
-    ConfigOption(String configKey, String defaultValue, String description, Function<String, String> validator) {
+    ConfigOption(String configKey, String defaultValue, String description, Function<String, String> validator,
+                 boolean hidden) {
         this.configKey = configKey;
         this.defaultValue = defaultValue;
         this.description = description;
         this.validator = validator;
+        this.hidden = hidden;
     }
 
     /**
@@ -67,6 +75,13 @@ public enum ConfigOption {
      */
     public String getDescription() {
         return description;
+    }
+
+    /**
+     * @return {@code true} if the {@code config} command leaves this out of its listings.
+     */
+    public boolean isHidden() {
+        return hidden;
     }
 
     /**

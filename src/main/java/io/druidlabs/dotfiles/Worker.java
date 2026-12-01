@@ -15,6 +15,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 import io.druidlabs.dotfiles.config.Configuration;
+import io.druidlabs.dotfiles.exceptions.DuplicateKeysException;
 import io.druidlabs.dotfiles.io.IOTasks;
 import io.druidlabs.dotfiles.persistence.JsonPersistence;
 import io.druidlabs.dotfiles.persistence.Persistence;
@@ -84,8 +85,8 @@ public final class Worker {
     }
 
     /**
-     * Initialises the worker, sets up a shutdown hook for automatic saving,
-     * and loads dotfiles from storage.
+     * Loads the configs, creates any missing app files and loads the saved dotfiles. If the files can't be created or
+     * the dotfiles can't be loaded, reports it and exits rather than running with an empty set.
      */
     public static void start() {
         Set<Dotfile> savedDotfiles = new HashSet<>();
@@ -116,6 +117,9 @@ public final class Worker {
                 UserNotification.notifyFailure(message);
 
                 System.exit(CommandLine.ExitCode.SOFTWARE);
+
+            } else if (ioe instanceof DuplicateKeysException dke) {
+                message = interpolate("Failed to process saved dotfiles. {}", dke.getMessage());
 
             } else if (ioe instanceof JsonProcessingException) {
                 message = "Failed to process saved dotfiles";

@@ -26,7 +26,7 @@ import picocli.CommandLine.ExitCode;
  * credentials file that can't be used, then {@code USAGE} for a missing provider or credentials file, otherwise
  * {@code OK}, including when simply logged out. Only the {@code SOFTWARE} faults are logged.
  */
-@Command(name = "status", description = "Check the current local sync provider state")
+@Command(name = "status", description = "Check the current local sync provider state", hidden = true) // Hidden from -h until sync is released, still usable
 public final class StatusCommand extends CommandAction {
 
     private int worstCheckCode = ExitCode.OK;

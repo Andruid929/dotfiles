@@ -76,15 +76,21 @@ public final class ConfigCommand extends CommandAction {
     }
 
     /**
-     * Prints every config with its current value and description.
+     * Prints every config with its current value and description. A hidden config is only listed once it's set
+     * away from its default, so a value that's in use is never invisible.
      */
     private void listConfigs(@NotNull Configuration configuration) {
         UserNotification.notify("Dotfiles configs");
         UserNotification.notify("");
 
         for (ConfigOption option : ConfigOption.values()) {
-            UserNotification.notify("{} -> {}: {}", option.getConfigKey(), configuration.getConfig(option),
-                    option.getDescription());
+            String value = configuration.getConfig(option);
+
+            if (option.isHidden() && option.getDefaultValue().equals(value)) {
+                continue;
+            }
+
+            UserNotification.notify("{} -> {}: {}", option.getConfigKey(), value, option.getDescription());
         }
     }
 
@@ -159,7 +165,7 @@ public final class ConfigCommand extends CommandAction {
         String[] keyAndValue = keyValue.split(":", 2);
 
         if (keyAndValue.length != 2 || keyAndValue[0].isBlank()) {
-            UserNotification.notifyFailure("--set needs a key:value pair, for example SyncProvider:GDrive");
+            UserNotification.notifyFailure("--set needs a key:value pair, for example LogConfigErrors:on");
 
             return ExitCode.USAGE;
         }
@@ -208,6 +214,7 @@ public final class ConfigCommand extends CommandAction {
      */
     private void reportUnknownConfig(@NotNull String key) {
         String supportedKeys = Arrays.stream(ConfigOption.values())
+                .filter(option -> !option.isHidden())
                 .map(ConfigOption::getConfigKey)
                 .collect(Collectors.joining(", "));
 

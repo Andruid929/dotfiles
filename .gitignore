@@ -104,6 +104,7 @@ AGENTS.md
 ## Placeholders and drafts
 *.temp
 *.noversion
+/notes/
 Testing.java
 *UNDEFINED
 

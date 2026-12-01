@@ -16,7 +16,7 @@ import io.github.andruid929.leutils.wora.PathFinder;
 public final class PathUtil {
 
     /**
-     * The home folder, which {@code ~} stands for and which holds any file given without a folder.
+     * The home folder, which {@code ~} stands for.
      */
     private static final String DEFAULT_DIR = PathFinder.USER_HOME;
 
@@ -24,11 +24,35 @@ public final class PathUtil {
     }
 
     /**
-     * Splits a path into its folder and filename. A path with no folder gets the home folder.
+     * Turns a path the user typed into a full path: trims it, expands a leading {@code ~}, resolves anything still
+     * relative against {@code baseDir} and normalises it. Commands pass the current folder, so the file a command
+     * reads is the file another command writes, whichever folder each is run from.
      *
-     * @param path the path to split.
+     * @param path    the path as typed.
+     * @param baseDir the folder a relative path is resolved against, which must be absolute.
+     * @return the full, normalised path.
+     * @throws IllegalArgumentException if {@code baseDir} is not absolute.
+     */
+    public static @NotNull Path resolveUserPath(@NotNull String path, @NotNull Path baseDir) throws IllegalArgumentException {
+        if (!baseDir.isAbsolute()) {
+            throw new IllegalArgumentException("Base folder must be absolute: " + baseDir);
+        }
+
+        Path expanded = Path.of(expandPath(path.trim()));
+
+        if (expanded.isAbsolute()) {
+            return expanded.normalize();
+        }
+
+        return baseDir.resolve(expanded).normalize();
+    }
+
+    /**
+     * Splits a path into its folder and filename.
+     *
+     * @param path the path to split, which must include a folder (every path from {@link #resolveUserPath} does).
      * @return a two-element array: the folder, then the filename.
-     * @throws IllegalArgumentException if {@code path} has no filename, such as a root.
+     * @throws IllegalArgumentException if {@code path} has no filename, such as a root, or no folder.
      */
     @Contract("_ -> new")
     public static String @NotNull [] getPathAndFile(@NotNull Path path) throws IllegalArgumentException {
@@ -40,7 +64,7 @@ public final class PathUtil {
         }
 
         if (filepath == null) {
-            return new String[]{DEFAULT_DIR, filename.toString()};
+            throw new IllegalArgumentException("Folder is required: " + path);
         }
 
         return new String[]{filepath.toString(), filename.toString()};

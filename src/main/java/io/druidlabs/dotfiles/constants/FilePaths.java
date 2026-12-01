@@ -16,12 +16,15 @@ public final class FilePaths {
     /**
      * The app's folder in the user's Documents folder, holding the save, log and config files.
      */
-    public static final Path APP_FOLDER_DIR = PathFinder.getDocumentsFolder().resolve(APP_FOLDER_NAME);
+    public static final Path APP_FOLDER_DIR = PathFinder.getDocumentsFolder().resolve(APP_NAME);
 
     /**
      * The folder for sync credentials, with one subfolder per provider. It is in the local app data folder
-     * ({@code AppData\Local} on Windows, so it never roams), outside {@link #APP_FOLDER_DIR} so {@code purge} never
-     * deletes it.
+     * ({@code LOCALAPPDATA} on Windows, so it never roams, {@code ~/Library/Application Support} on macOS and
+     * {@code ~/.config} elsewhere), outside {@link #APP_FOLDER_DIR} so {@code purge} never deletes it.
+     * <p>
+     * Moving it would make every stored login and {@code credentials.json} look missing, so users would have to set
+     * sync up again.
      */
     public static final Path SYNC_SECURE_DIR = syncDirPath();
 
@@ -40,23 +43,26 @@ public final class FilePaths {
      */
     public static final Path CONFIG_FILE = APP_FOLDER_DIR.resolve(CONFIG_FILENAME);
 
+    /**
+     * The sync snapshot file, which push and pull write once they go through.
+     */
+    public static final Path SYNC_SNAPSHOT_FILE = APP_FOLDER_DIR.resolve(SYNC_SNAPSHOT_FILENAME);
+
+    /**
+     * The folder for the backups push and pull take before replacing anything, each named after its hash. Like
+     * {@link #SYNC_SNAPSHOT_FILE}, it is created only when needed, never by {@code validateAppPaths()}.
+     */
+    public static final Path BACKUPS_DIR = APP_FOLDER_DIR.resolve(BACKUPS_FOLDER_NAME);
+
     private FilePaths() {
     }
 
     /**
-     * @return where {@link #SYNC_SECURE_DIR} lives on this OS.
+     * @return where {@link #SYNC_SECURE_DIR} lives on this OS, from {@link PathFinder#getLocalAppDataFolder()}.
      */
     @NotNull
     private static Path syncDirPath() {
-        String osName = System.getProperty("os.name");
-
-        if (osName.toLowerCase().contains("win")) {
-            Path localAppDataDir = PathFinder.createPathFromHomeRoot("AppData", "Local");
-
-            return localAppDataDir.resolve(APP_FOLDER_NAME);
-        }
-
-        return PathFinder.getAppDataFolder().resolve(APP_FOLDER_NAME);
+        return PathFinder.getLocalAppDataFolder().resolve(APP_NAME);
     }
 
 }

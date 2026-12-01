@@ -10,7 +10,6 @@ import java.nio.file.Path;
 import io.druidlabs.dotfiles.Worker;
 import io.druidlabs.dotfiles.util.ExceptionUtil;
 import io.druidlabs.dotfiles.util.UserNotification;
-import io.github.andruid929.leutils.wora.PathFinder;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.ExitCode;
 import picocli.CommandLine.Option;
@@ -26,7 +25,8 @@ public final class PlaceCommand extends CommandAction {
     @Parameters(index = "0", description = "The key of the file to place")
     String targetKey = null;
 
-    @Option(names = {"-p", "--path"}, description = "Override the saved path and place in this folder instead")
+    @Option(names = {"-p", "--path"}, description = "Place at this path instead of the saved one. End it with '#' to "
+            + "place in that folder under the saved filename")
     String pathOverride = null;
 
     @Option(names = {"-f"}, description = "Create any missing folders when placing")
@@ -52,22 +52,59 @@ public final class PlaceCommand extends CommandAction {
 
         Path filePath = validateOverridePath(dotfile.getPathToFile());
 
+        Path folder = filePath.getParent();
+
+        // Checked before asking, so the user never answers yes to something that can only fail
+        if (folder != null && Files.exists(folder) && !Files.isDirectory(folder)) {
+            UserNotification.notifyFailure("Cannot place '{}' in '{}', that's a file, not a folder", filePath.getFileName(), folder);
+
+            return ExitCode.USAGE;
+        }
+
+        boolean folderMissing = folder != null && Files.notExists(folder);
+
+        if (folderMissing && !createMissingDir) {
+            UserNotification.notifyFailure("The folder '{}' doesn't exist, add '-f' to create it", folder);
+
+            return ExitCode.USAGE;
+        }
+
+        if (Files.isDirectory(filePath)) {
+            UserNotification.notifyFailure("Cannot place '{}' at '{}', that's a folder", dotfile.getFilename(), filePath);
+
+            if (pathOverride == null) {
+                UserNotification.notifyFailure("Use '-p' to place it somewhere else");
+
+            } else {
+                UserNotification.notifyFailure("End the path with '#' to place '{}' inside that folder", dotfile.getFilename());
+            }
+
+            return ExitCode.USAGE;
+        }
+
+        boolean overwriting = Files.exists(filePath);
+
         String question;
 
-        if (Files.exists(filePath)) {
+        if (overwriting) {
             question = interpolate("File '{}' already exists, this operation will overwrite it. Are you sure?", filePath);
 
-        } else {
-            Path dirs = filePath.getParent();
+        } else if (folderMissing) {
+            question = interpolate("I am about to create {} in '{}', along with any missing folders, continue?",
+                    filePath.getFileName(), folder);
 
-            question = interpolate("I am about to create {} in '{}', continue?", filePath.getFileName(), dirs);
+        } else {
+            question = interpolate("I am about to create {} in '{}', continue?", filePath.getFileName(), folder);
         }
 
         if (!confirm(question)) {
             UserNotification.notify("Place operation cancelled");
 
-            UserNotification.notify("Hint: Run 'dotfiles update {}' to update the contents of this file and then you can safely overwrite",
-                    dotfile.getKey());
+            // Only when it was the saved file being overwritten, since that's the file 'update' reads
+            if (overwriting && pathOverride == null) {
+                UserNotification.notify("Hint: Run 'dotfiles update {}' to update the contents of this file and then you can safely overwrite",
+                        dotfile.getKey());
+            }
 
             return ExitCode.OK;
         }
@@ -119,7 +156,7 @@ public final class PlaceCommand extends CommandAction {
 
     /**
      * Works out where to place the file. Without {@code -p} it is the saved path. A trailing {@code #} places the
-     * saved filename in the given folder, and a bare name with no folder is resolved against the home folder.
+     * saved filename in the given folder. A relative path is resolved against the current folder.
      *
      * @param def the saved path.
      * @return the path to place the file at.
@@ -131,21 +168,12 @@ public final class PlaceCommand extends CommandAction {
 
         String stringPath = sanitise(pathOverride);
 
-        Path fullPath;
-
         if (stringPath.endsWith("#")) {
             String pathWithoutHash = stringPath.substring(0, stringPath.length() - 1);
 
-            fullPath = Path.of(pathWithoutHash).resolve(def.getFileName());
-
-        } else {
-            fullPath = Path.of(stringPath);
+            return Path.of(pathWithoutHash).resolve(def.getFileName());
         }
 
-        if (!fullPath.isAbsolute() && fullPath.getParent() == null) {
-            return PathFinder.createPathFromHomeRoot(fullPath.toString());
-        }
-
-        return fullPath;
+        return Path.of(stringPath);
     }
 }

@@ -568,7 +568,7 @@ public final class GoogleDriveRemoteStore implements RemoteStore {
     }
 
     @Override
-    public @NotNull String upload(String content) throws SyncException {
+    public @NotNull String upload(@NotNull String content) throws SyncException {
         return "";
     }
 

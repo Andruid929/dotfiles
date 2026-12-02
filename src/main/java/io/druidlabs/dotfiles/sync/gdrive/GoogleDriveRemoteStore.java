@@ -380,8 +380,12 @@ public final class GoogleDriveRemoteStore implements RemoteStore {
             return null;
         }
 
-        try (InputStream downloadStream = driveService.files().get(saveFile.getId()).executeMediaAsInputStream()) {
-            return new SaveFileDownload(saveFile.getMd5Checksum(), DriveFileUtil.readSaveFile(downloadStream));
+        Drive.Files files = driveService.files();
+
+        try (InputStream downloadStream = files.get(saveFile.getId()).executeMediaAsInputStream()) {
+            byte[] contents = DriveFileUtil.readSaveFile(downloadStream);
+
+            return new SaveFileDownload(saveFile.getMd5Checksum(), contents);
 
         } catch (IOException e) {
             throw driveRequestFailure(e, "download dotfiles from Google Drive");
@@ -425,14 +429,23 @@ public final class GoogleDriveRemoteStore implements RemoteStore {
      */
     private static @NotNull SyncException tokenRefreshFailure(@NotNull TokenResponseException e,
                                                               @NotNull String failed) {
-        String error = e.getDetails() == null ? null : e.getDetails().getError();
+        String error = (e.getDetails() == null)
+                ? null
+                : e.getDetails().getError();
+
+        String message;
 
         if ("invalid_grant".equals(error)) {
-            return new SyncAuthenticationException(interpolate("{}, your login has expired or been revoked. {}",
-                    failed, LOGIN_AGAIN_HINT), e);
-        }
+            message = interpolate("{}, your login has expired or been revoked. {}",
+                    failed, LOGIN_AGAIN_HINT);
 
-        return new SyncException(interpolate("{}, Google refused to renew the login", failed), e);
+            return new SyncAuthenticationException(message, e);
+
+        } else {
+            message = interpolate("{}, Google refused to renew the login", failed);
+
+            return new SyncException(message, e);
+        }
     }
 
     /**
@@ -493,30 +506,6 @@ public final class GoogleDriveRemoteStore implements RemoteStore {
         List<GoogleJsonError.ErrorInfo> errors = jsonException.getDetails().getErrors();
 
         return errors == null || errors.isEmpty() ? null : errors.getFirst().getReason();
-    }
-
-    /**
-     * A downloaded save file, with the checksum Drive listed for it.
-     *
-     * @param tag      the file's {@code md5Checksum} from the search.
-     * @param contents the bytes downloaded.
-     */
-    private record SaveFileDownload(@NotNull String tag, byte[] contents) {
-
-        /**
-         * @return whether the bytes match the listed checksum. They don't if another machine uploaded between the
-         * search and the download, or if the download arrived damaged.
-         */
-        boolean isIntact() {
-            return DriveFileUtil.md5Hex(contents).equals(tag);
-        }
-
-        /**
-         * @return the download as a fetch result, with the contents read as UTF-8.
-         */
-        @NotNull FetchResult toFetchResult() {
-            return new FetchResult(tag, new String(contents, StandardCharsets.UTF_8));
-        }
     }
 
     @Override
@@ -752,6 +741,30 @@ public final class GoogleDriveRemoteStore implements RemoteStore {
             unloggedErrors.add(message);
 
             return false;
+        }
+    }
+
+    /**
+     * A downloaded save file, with the checksum Drive listed for it.
+     *
+     * @param tag      the file's {@code md5Checksum} from the search.
+     * @param contents the bytes downloaded.
+     */
+    private record SaveFileDownload(@NotNull String tag, byte[] contents) {
+
+        /**
+         * @return whether the bytes match the listed checksum. They don't if another machine uploaded between the
+         * search and the download, or if the download arrived damaged.
+         */
+        boolean isIntact() {
+            return DriveFileUtil.md5Hex(contents).equals(tag);
+        }
+
+        /**
+         * @return the download as a fetch result, with the contents read as UTF-8.
+         */
+        @NotNull FetchResult toFetchResult() {
+            return new FetchResult(tag, new String(contents, StandardCharsets.UTF_8));
         }
     }
 }

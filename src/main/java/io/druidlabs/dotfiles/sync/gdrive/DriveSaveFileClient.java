@@ -43,7 +43,13 @@ final class DriveSaveFileClient {
      * @throws SyncException if finding or downloading the file failed.
      */
     @Nullable SaveFileDownload download() throws SyncException {
-        File saveFile = findSaveFile();
+        File dotfilesFolder = findDotfilesFolder();
+
+        if (dotfilesFolder == null) {
+            return null;
+        }
+
+        File saveFile = findSaveFile(dotfilesFolder.getId());
 
         if (saveFile == null) {
             return null;
@@ -62,23 +68,36 @@ final class DriveSaveFileClient {
     }
 
     /**
-     * Finds the save file: the app's folder at the top of the user's Drive, then the save file in it.
+     * Finds the app's folder at the top of the user's Drive. Folders in the bin are not searched.
      *
-     * @return the save file with its ID and checksum, or {@code null} if the folder or the file doesn't exist.
-     * @throws SyncException if a search failed, the folder or the file was found more than once, or the file has no
-     *                       checksum.
+     * @return the folder, with its ID, or {@code null} if the folder could not be found because
+     * it doesn't exist.
+     * @throws SyncException if the Drive search failed or found more than one dotfiles folder.
      */
-    private @Nullable File findSaveFile() throws SyncException {
+    private @Nullable File findDotfilesFolder() throws SyncException {
         List<File> folders = searchDrive(DriveFileUtil.dotfilesFolderQuery(), "files(id)", "search Google Drive");
 
-        File dotfilesFolder = getResultFromSearch(folders,
+        return getResultFromSearch(folders,
                 "Found multiple dotfiles folders on Drive, merge or delete the extra one");
+    }
 
-        if (dotfilesFolder == null) {
-            return null;
+    /**
+     * Attempts to find the save file by searching inside the specified folder. Files in the bin are not searched.
+     *
+     * @param dotfilesFolderId the ID of the folder to look in.
+     * @return the save file with its ID and checksum, or {@code null} if the file doesn't exist.
+     * @throws SyncException            if a search failed, the file was found more than once, or the file has no
+     *                                  checksum.
+     * @throws IllegalArgumentException if {@code dotfilesFolderId} is null or blank, such as the ID of a folder whose
+     *                                  request didn't ask for the {@code id} field.
+     */
+    private @Nullable File findSaveFile(@NotNull String dotfilesFolderId) throws SyncException {
+        //noinspection ConstantValue
+        if (dotfilesFolderId == null || dotfilesFolderId.isBlank()) {
+            throw new IllegalArgumentException("Dotfiles folder ID is required");
         }
 
-        List<File> saveFiles = searchDrive(DriveFileUtil.saveFileQuery(dotfilesFolder.getId()),
+        List<File> saveFiles = searchDrive(DriveFileUtil.saveFileQuery(dotfilesFolderId),
                 "files(id, md5Checksum)", "search the dotfiles folder on Google Drive");
 
         File saveFile = getResultFromSearch(saveFiles,

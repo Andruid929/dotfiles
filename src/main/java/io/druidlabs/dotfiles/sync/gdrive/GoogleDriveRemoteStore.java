@@ -337,7 +337,9 @@ public final class GoogleDriveRemoteStore implements RemoteStore {
 
     @Override
     public @NotNull String upload(@NotNull String content) throws SyncException {
-        return "";
+        DriveSaveFileClient client = new DriveSaveFileClient(getDriveService());
+
+        return client.uploadSaveFile(content);
     }
 
     @Override
@@ -435,7 +437,7 @@ public final class GoogleDriveRemoteStore implements RemoteStore {
 
                 discardLocalCredential();
             } catch (IOException e) {
-                
+
                 String message = ExceptionUtil.describeIOFailure(e,
                         "Failed to delete local credential because {}",
                         "Failed to delete local credential");

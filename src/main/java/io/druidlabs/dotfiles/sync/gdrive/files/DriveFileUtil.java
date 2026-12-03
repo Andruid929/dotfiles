@@ -28,6 +28,11 @@ public final class DriveFileUtil {
     public static final String DRIVE_FOLDER_MIME_TYPE = "application/vnd.google-apps.folder";
 
     /**
+     * The MIME type for dotfiles save file content and file type.
+     */
+    public static final String DRIVE_SAVE_FILE_MIME_TYPE = "application/json";
+
+    /**
      * The name of the save file inside the {@link Names#APP_NAME} folder on Drive.
      */
     public static final String DRIVE_SAVE_FILENAME = Names.APP_NAME + ".json";

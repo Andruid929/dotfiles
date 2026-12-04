@@ -1,4 +1,4 @@
-package io.druidlabs.dotfiles.sync;
+package io.druidlabs.dotfiles.sync.state;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;

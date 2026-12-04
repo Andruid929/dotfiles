@@ -9,7 +9,7 @@ import java.nio.file.Path;
 import java.util.Optional;
 
 import io.druidlabs.dotfiles.io.IOTasks;
-import io.druidlabs.dotfiles.sync.SyncSnapshot;
+import io.druidlabs.dotfiles.sync.state.SyncSnapshot;
 import io.druidlabs.dotfiles.transformer.JsonHandler;
 
 public final class SyncSnapshotIO {

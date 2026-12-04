@@ -22,7 +22,7 @@ import java.util.Optional;
 
 import io.druidlabs.dotfiles.backup.SyncOperation;
 import io.druidlabs.dotfiles.backup.UndoRecord;
-import io.druidlabs.dotfiles.sync.SyncSnapshot;
+import io.druidlabs.dotfiles.sync.state.SyncSnapshot;
 
 class SyncSnapshotIOTest {
 
@@ -139,7 +139,7 @@ class SyncSnapshotIOTest {
     @Test
     void readSnapshot_ofEmptiedFile_shouldThrowJsonProcessingException() throws IOException {
         //Never written blank, so a blank .sync means something went wrong rather than "no snapshot"
-        for (String blank : new String[] {"", "   ", "\r\n\r\n"}) {
+        for (String blank : new String[]{"", "   ", "\r\n\r\n"}) {
             Files.writeString(syncFile, blank);
 
             assertThrows(JsonProcessingException.class, () -> snapshotIO.readSnapshot(syncFile),

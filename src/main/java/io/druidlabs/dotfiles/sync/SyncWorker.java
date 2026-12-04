@@ -15,6 +15,7 @@ import io.druidlabs.dotfiles.config.ConfigOption;
 import io.druidlabs.dotfiles.config.Configuration;
 import io.druidlabs.dotfiles.sync.exceptions.MissingSyncProviderException;
 import io.druidlabs.dotfiles.sync.gdrive.GoogleDriveRemoteStore;
+import io.druidlabs.dotfiles.sync.state.SyncSnapshot;
 import io.druidlabs.dotfiles.transformer.HashHandler;
 
 /**

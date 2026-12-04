@@ -1,9 +1,10 @@
-package io.druidlabs.dotfiles.sync;
+package io.druidlabs.dotfiles.sync.state;
+
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 import io.druidlabs.dotfiles.exceptions.BlankValueException;
 import io.druidlabs.dotfiles.transformer.HashHandler;
-import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 /**
  * Where this machine and the remote copy stand, from comparing the hash of each side's dotfiles with the snapshot

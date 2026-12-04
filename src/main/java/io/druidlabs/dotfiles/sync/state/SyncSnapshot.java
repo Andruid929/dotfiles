@@ -1,4 +1,4 @@
-package io.druidlabs.dotfiles.sync;
+package io.druidlabs.dotfiles.sync.state;
 
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;

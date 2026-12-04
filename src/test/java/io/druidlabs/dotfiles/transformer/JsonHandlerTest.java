@@ -1,9 +1,9 @@
 package io.druidlabs.dotfiles.transformer;
 
+import static io.github.andruid929.leutils.stringutil.StringFormatter.interpolate;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static io.github.andruid929.leutils.stringutil.StringFormatter.interpolate;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;

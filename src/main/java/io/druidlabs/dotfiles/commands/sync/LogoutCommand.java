@@ -23,8 +23,10 @@ import picocli.CommandLine.Option;
  * deleting it locally. If the revoke fails, the local credential is kept. {@code --force} deletes it without revoking,
  * for when the provider can't be reached or the stored credential can't be read, and warns that the login is still
  * active online. Never prompts. Exits with {@code USAGE} when no provider is set, since that is for the user to fix.
+ * <p>
+ * Hidden from {@code -h} until sync is released, but still usable.
  */
-@Command(name = "logout", description = "Revoke access to the sync provider", hidden = true) // Hidden from -h until sync is released, still usable
+@Command(name = "logout", description = "Revoke access to the sync provider", hidden = true)
 public final class LogoutCommand extends CommandAction {
 
     @Option(names = {"-f", "--force"}, description = "Skip revoking the online credential and just clear the local one")

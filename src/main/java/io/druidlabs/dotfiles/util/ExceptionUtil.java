@@ -6,7 +6,12 @@ import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
-import java.nio.file.*;
+import java.nio.file.AccessDeniedException;
+import java.nio.file.DirectoryNotEmptyException;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.FileSystemException;
+import java.nio.file.NoSuchFileException;
+import java.nio.file.NotDirectoryException;
 
 /**
  * Utility class for turning filesystem-related exceptions into user-facing messages.
@@ -39,7 +44,7 @@ public final class ExceptionUtil {
      *
      * @param e        the exception to describe.
      * @param template message template with a single {@code {}} placeholder for the lowercased reason,
-     *                  used when {@code e} is a {@link FileSystemException}.
+     *                 used when {@code e} is a {@link FileSystemException}.
      * @param fallback message used when {@code e} is not a {@link FileSystemException}.
      * @return the resulting message.
      */

@@ -27,7 +27,8 @@ public record SyncSnapshot(@NotNull String providerId, @NotNull String hash, @Nu
      * @throws IllegalArgumentException if the hash isn't a SHA-256 hash in lower-case hex.
      */
     public SyncSnapshot {
-        //noinspection ConstantValue (Jackson passes null for a missing field)
+        //Jackson passes null for a missing field, whatever the components declare
+        //noinspection ConstantValue
         if (providerId == null || providerId.isBlank()) {
             throw new BlankValueException("Sync provider ID is required");
         }

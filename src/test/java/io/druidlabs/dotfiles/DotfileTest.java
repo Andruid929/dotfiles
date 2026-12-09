@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 
 import java.nio.file.Path;
 
@@ -155,5 +156,44 @@ class DotfileTest {
         assertThrows(BlankValueException.class, () -> dotfile.setFilename(""));
         assertThrows(BlankValueException.class, () -> dotfile.setFilename("  "));
         assertEquals("file.txt", dotfile.getFilename());
+    }
+
+    @Test
+    void setters_withNull_shouldThrowTheNamedExceptionAndChangeNothing() {
+        Dotfile dotfile = new Dotfile("key", "content", "/path", "file.txt");
+
+        //noinspection DataFlowIssue
+        assertEquals("Key is required",
+                assertThrows(BlankValueException.class, () -> dotfile.setKey(null)).getMessage());
+        //noinspection DataFlowIssue
+        assertEquals("File contents are required",
+                assertThrows(BlankValueException.class, () -> dotfile.setFileContents(null)).getMessage());
+        //noinspection DataFlowIssue
+        assertEquals("File path is required",
+                assertThrows(BlankValueException.class, () -> dotfile.setFilePath(null)).getMessage());
+        //noinspection DataFlowIssue
+        assertEquals("Filename is required",
+                assertThrows(BlankValueException.class, () -> dotfile.setFilename(null)).getMessage());
+
+        assertEquals("key", dotfile.getKey());
+        assertEquals("content", dotfile.getFileContents());
+        assertEquals("/path", dotfile.getShortFilePath());
+        assertEquals("file.txt", dotfile.getFilename());
+    }
+
+    @Test
+    void constructorAndSetters_shouldDescribeTheSameMistakeTheSameWay() {
+        Dotfile dotfile = new Dotfile("key", "content", "/path", "file.txt");
+
+        assertSameMessage(() -> new Dotfile(" ", "content", "/path", "file.txt"), () -> dotfile.setKey(" "));
+        assertSameMessage(() -> new Dotfile("key", " ", "/path", "file.txt"), () -> dotfile.setFileContents(" "));
+        assertSameMessage(() -> new Dotfile("key", "content", "/path", " "), () -> dotfile.setFilename(" "));
+    }
+
+    private static void assertSameMessage(Executable constructor, Executable setter) {
+        String fromConstructor = assertThrows(BlankValueException.class, constructor).getMessage();
+        String fromSetter = assertThrows(BlankValueException.class, setter).getMessage();
+
+        assertEquals(fromConstructor, fromSetter);
     }
 }

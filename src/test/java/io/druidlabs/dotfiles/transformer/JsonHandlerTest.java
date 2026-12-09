@@ -2,6 +2,7 @@ package io.druidlabs.dotfiles.transformer;
 
 import static io.github.andruid929.leutils.stringutil.StringFormatter.interpolate;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -16,6 +17,7 @@ import java.util.List;
 import java.util.Set;
 
 import io.druidlabs.dotfiles.Dotfile;
+import io.druidlabs.dotfiles.exceptions.BlankValueException;
 import io.druidlabs.dotfiles.exceptions.DuplicateKeysException;
 import io.github.andruid929.leutils.wora.PathFinder;
 
@@ -173,6 +175,55 @@ class JsonHandlerTest {
                 """;
 
         assertThrows(JsonProcessingException.class, () -> JsonHandler.deserialiseToSet(jsonString));
+    }
+
+    /**
+     * Jackson passes {@code null} for a field missing from the JSON, so each one must fail with the field named rather
+     * than a {@code NullPointerException} from inside the constructor.
+     */
+    @Test
+    void deserialise_withAFieldDeletedInAHandEdit_shouldNameTheField() {
+        assertMissingFieldNamed("""
+                [{"fileContents": "set number", "filePath": "~", "filename": ".vimrc"}]
+                """, "Key is required");
+        assertMissingFieldNamed("""
+                [{"key": "vimrc", "filePath": "~", "filename": ".vimrc"}]
+                """, "File contents are required");
+        assertMissingFieldNamed("""
+                [{"key": "vimrc", "fileContents": "set number", "filename": ".vimrc"}]
+                """, "File path is required");
+        assertMissingFieldNamed("""
+                [{"key": "vimrc", "fileContents": "set number", "filePath": "~"}]
+                """, "Filename is required");
+    }
+
+    @Test
+    void deserialise_withNullTypedByHand_shouldNameTheField() {
+        assertMissingFieldNamed("""
+                [{"key": "vimrc", "fileContents": "set number", "filePath": "~", "filename": null}]
+                """, "Filename is required");
+        assertMissingFieldNamed("""
+                [{"key": "vimrc", "fileContents": "set number", "filePath": null, "filename": ".vimrc"}]
+                """, "File path is required");
+    }
+
+    @Test
+    void deserialise_withBlankFilePath_shouldLoadInTheHomeFolder() throws JsonProcessingException {
+        String jsonString = """
+                [{"key": "vimrc", "fileContents": "set number", "filePath": "", "filename": ".vimrc"}]
+                """;
+
+        Dotfile vimrc = JsonHandler.deserialiseToSet(jsonString).iterator().next();
+
+        assertEquals("~", vimrc.getShortFilePath());
+    }
+
+    private static void assertMissingFieldNamed(String jsonString, String message) {
+        JsonProcessingException e = assertThrows(JsonProcessingException.class,
+                () -> JsonHandler.deserialiseToSet(jsonString));
+
+        BlankValueException cause = assertInstanceOf(BlankValueException.class, e.getCause());
+        assertEquals(message, cause.getMessage());
     }
 
     /**

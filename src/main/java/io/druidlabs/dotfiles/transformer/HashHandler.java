@@ -34,7 +34,7 @@ public final class HashHandler {
      * order give the same hash.
      * @throws JsonProcessingException if they could not be serialised.
      */
-    public static String hashDotfiles(Collection<Dotfile> dotfiles) throws JsonProcessingException {
+    public static String hashDotfiles(@NotNull Collection<Dotfile> dotfiles) throws JsonProcessingException {
         String canonicalised = JsonHandler.canonicalSerialiseToJsonString(dotfiles);
 
         return hash(canonicalised);

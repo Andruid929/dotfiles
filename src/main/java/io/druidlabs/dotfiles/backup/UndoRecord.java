@@ -34,7 +34,7 @@ public record UndoRecord(@NotNull SyncOperation operation, @NotNull Instant perf
      *                                  backup, or a push has no remote tag.
      */
     public UndoRecord {
-        //Suppression note: (Jackson passes null for a missing fild)
+        //Jackson passes null for a missing field, whatever the components declare
         //noinspection ConstantValue
         if (operation == null) {
             throw new IllegalArgumentException("Undo record has no operation");

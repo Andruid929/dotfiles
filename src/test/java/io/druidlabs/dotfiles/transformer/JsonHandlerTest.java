@@ -1,9 +1,12 @@
 package io.druidlabs.dotfiles.transformer;
 
+import static io.github.andruid929.leutils.stringutil.StringFormatter.interpolate;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static io.github.andruid929.leutils.stringutil.StringFormatter.interpolate;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
@@ -16,6 +19,7 @@ import java.util.List;
 import java.util.Set;
 
 import io.druidlabs.dotfiles.Dotfile;
+import io.druidlabs.dotfiles.exceptions.BlankValueException;
 import io.druidlabs.dotfiles.exceptions.DuplicateKeysException;
 import io.github.andruid929.leutils.wora.PathFinder;
 
@@ -173,6 +177,142 @@ class JsonHandlerTest {
                 """;
 
         assertThrows(JsonProcessingException.class, () -> JsonHandler.deserialiseToSet(jsonString));
+    }
+
+    /**
+     * Jackson passes {@code null} for a field missing from the JSON, so each one must fail with the field named rather
+     * than a {@code NullPointerException} from inside the constructor.
+     */
+    @Test
+    void deserialise_withAFieldDeletedInAHandEdit_shouldNameTheField() {
+        assertMissingFieldNamed("""
+                [{"fileContents": "set number", "filePath": "~", "filename": ".vimrc"}]
+                """, "Key is required");
+        assertMissingFieldNamed("""
+                [{"key": "vimrc", "filePath": "~", "filename": ".vimrc"}]
+                """, "File contents are required");
+        assertMissingFieldNamed("""
+                [{"key": "vimrc", "fileContents": "set number", "filename": ".vimrc"}]
+                """, "File path is required");
+        assertMissingFieldNamed("""
+                [{"key": "vimrc", "fileContents": "set number", "filePath": "~"}]
+                """, "Filename is required");
+    }
+
+    @Test
+    void deserialise_withNullTypedByHand_shouldNameTheField() {
+        assertMissingFieldNamed("""
+                [{"key": "vimrc", "fileContents": "set number", "filePath": "~", "filename": null}]
+                """, "Filename is required");
+        assertMissingFieldNamed("""
+                [{"key": "vimrc", "fileContents": "set number", "filePath": null, "filename": ".vimrc"}]
+                """, "File path is required");
+    }
+
+    @Test
+    void deserialise_withBlankFilePath_shouldLoadInTheHomeFolder() throws JsonProcessingException {
+        String jsonString = """
+                [{"key": "vimrc", "fileContents": "set number", "filePath": "", "filename": ".vimrc"}]
+                """;
+
+        Dotfile vimrc = JsonHandler.deserialiseToSet(jsonString).iterator().next();
+
+        assertEquals("~", vimrc.getShortFilePath());
+    }
+
+    private static void assertMissingFieldNamed(String jsonString, String message) {
+        JsonProcessingException e = assertThrows(JsonProcessingException.class,
+                () -> JsonHandler.deserialiseToSet(jsonString));
+
+        BlankValueException cause = assertInstanceOf(BlankValueException.class, e.getCause());
+        assertEquals(message, cause.getMessage());
+    }
+
+    /**
+     * A saved {@code .netrc}, hand-edited and left without a comma. The exception goes into {@code events.log}, so it
+     * must not quote the file, and what the user is shown says where to look.
+     */
+    @Test
+    void deserialise_ofHandEditMissingAComma_shouldPointNearItWithoutQuotingTheFile() {
+        String jsonString = """
+                [
+                  {
+                    "key": "netrc",
+                    "fileContents": "machine example.com password hunter2"
+                    "filePath": "~",
+                    "filename": ".netrc"
+                  }
+                ]
+                """;
+
+        JsonProcessingException e = assertThrows(JsonProcessingException.class,
+                () -> JsonHandler.deserialiseToSet(jsonString));
+
+        assertEquals("Check near line 5, column 5", JsonHandler.describeParseFailure(e));
+        assertFalse(e.getMessage().contains("hunter2"));
+        assertFalse(e.getMessage().contains("example.com"));
+    }
+
+    /**
+     * Jackson's own message quotes a token it can't read, so only the position may reach the user.
+     */
+    @Test
+    void describeParseFailure_forAValueThatLostItsQuotes_shouldNotRepeatIt() {
+        String jsonString = """
+                [
+                  {
+                    "key": "netrc",
+                    "fileContents": hunter2,
+                    "filePath": "~",
+                    "filename": ".netrc"
+                  }
+                ]
+                """;
+
+        JsonProcessingException e = assertThrows(JsonProcessingException.class,
+                () -> JsonHandler.deserialiseToSet(jsonString));
+
+        assertEquals("Check near line 4, column 21", JsonHandler.describeParseFailure(e));
+    }
+
+    @Test
+    void describeParseFailure_forAFieldDeletedInAHandEdit_shouldNameItAndWhereItIs() {
+        String jsonString = """
+                [
+                  {
+                    "key": "vimrc",
+                    "filePath": "~",
+                    "filename": ".vimrc"
+                  }
+                ]
+                """;
+
+        JsonProcessingException e = assertThrows(JsonProcessingException.class,
+                () -> JsonHandler.deserialiseToSet(jsonString));
+
+        assertEquals("File contents are required (near line 6, column 3)", JsonHandler.describeParseFailure(e));
+    }
+
+    @Test
+    void describeParseFailure_forDuplicateKeys_shouldNameThem() {
+        String jsonString = """
+                [{"key": "vimrc", "fileContents": "set number", "filePath": "~", "filename": ".vimrc"},
+                 {"key": "Vimrc", "fileContents": "set number", "filePath": "~", "filename": ".vimrc"}]
+                """;
+
+        JsonProcessingException e = assertThrows(JsonProcessingException.class,
+                () -> JsonHandler.deserialiseToSet(jsonString));
+
+        assertEquals("Duplicate key: vimrc", JsonHandler.describeParseFailure(e));
+    }
+
+    @Test
+    void describeParseFailure_withNoPositionAndNothingOfItsOwn_shouldBeNull() {
+        //An empty entry is found after parsing, so Jackson gives no position
+        JsonProcessingException e = assertThrows(JsonProcessingException.class,
+                () -> JsonHandler.deserialiseToSet("[null]"));
+
+        assertNull(JsonHandler.describeParseFailure(e));
     }
 
     /**

@@ -11,7 +11,7 @@ import picocli.CommandLine.Parameters;
  * Does NOT delete the physical file from the disk.
  */
 @Command(name = "remove", description = "Remove a saved file")
-public final class RemoveEntryCommand extends CommandAction {
+public final class RemoveCommand extends CommandAction {
 
     @Parameters(index = "0", defaultValue = "", description = "The key of the dotfile to remove")
     String key;

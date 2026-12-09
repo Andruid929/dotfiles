@@ -25,8 +25,10 @@ import picocli.CommandLine.ExitCode;
  * Every check runs, and the most severe problem decides the exit code: {@code SOFTWARE} for a stored login or
  * credentials file that can't be used, then {@code USAGE} for a missing provider or credentials file, otherwise
  * {@code OK}, including when simply logged out. Only the {@code SOFTWARE} faults are logged.
+ * <p>
+ * Hidden from {@code -h} until sync is released, but still usable.
  */
-@Command(name = "status", description = "Check the current local sync provider state", hidden = true) // Hidden from -h until sync is released, still usable
+@Command(name = "status", description = "Check the current local sync provider state", hidden = true)
 public final class StatusCommand extends CommandAction {
 
     private int worstCheckCode = ExitCode.OK;

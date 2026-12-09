@@ -24,7 +24,7 @@ import picocli.CommandLine.Parameters;
  * Can be used to change the key, file path, or refresh the stored content from the disk.
  */
 @Command(name = "update", description = "Update a saved file")
-public final class UpdateEntryCommand extends CommandAction {
+public final class UpdateCommand extends CommandAction {
 
     @Parameters(index = "0", description = "The key to update")
     String targetKey;

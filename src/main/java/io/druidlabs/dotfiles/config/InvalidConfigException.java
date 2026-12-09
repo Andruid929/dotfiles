@@ -19,7 +19,7 @@ public class InvalidConfigException extends IllegalArgumentException {
      * @param args        the values for the placeholders.
      */
     public InvalidConfigException(String placeholder, Object... args) {
-        super(interpolate(placeholder,  args));
+        super(interpolate(placeholder, args));
     }
 
 }

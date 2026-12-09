@@ -1,6 +1,11 @@
 package io.druidlabs.dotfiles.constants;
 
-import static io.druidlabs.dotfiles.constants.Names.*;
+import static io.druidlabs.dotfiles.constants.Names.APP_NAME;
+import static io.druidlabs.dotfiles.constants.Names.BACKUPS_FOLDER_NAME;
+import static io.druidlabs.dotfiles.constants.Names.CONFIG_FILENAME;
+import static io.druidlabs.dotfiles.constants.Names.LOG_FILENAME;
+import static io.druidlabs.dotfiles.constants.Names.SAVE_FILENAME;
+import static io.druidlabs.dotfiles.constants.Names.SYNC_SNAPSHOT_FILENAME;
 
 import org.jetbrains.annotations.NotNull;
 

@@ -24,8 +24,10 @@ import picocli.CommandLine.Option;
  * file the user downloaded into place, refusing while a login is stored, and refusing to replace a different file
  * unless {@code --force} is passed. Exits with {@code USAGE} for anything the user has to fix, such as no provider
  * set, missing client credentials or a file that can't be imported.
+ * <p>
+ * Hidden from {@code -h} until sync is released, but still usable.
  */
-@Command(name = "login", description = "Authorise this app to the set sync provider", hidden = true) // Hidden from -h until sync is released, still usable
+@Command(name = "login", description = "Authorise this app to the set sync provider", hidden = true)
 public final class LoginCommand extends CommandAction {
 
     @Option(names = {"-c", "--credentials"}, paramLabel = "<path>",

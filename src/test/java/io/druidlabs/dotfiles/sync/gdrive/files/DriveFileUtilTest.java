@@ -2,6 +2,7 @@ package io.druidlabs.dotfiles.sync.gdrive.files;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
@@ -41,6 +42,53 @@ class DriveFileUtilTest {
         byte[] contents = new byte[DriveFileUtil.MAX_SAVE_FILE_BYTES + 1];
 
         assertThrows(SyncException.class, () -> DriveFileUtil.readSaveFile(new ByteArrayInputStream(contents)));
+    }
+
+    @Test
+    void maxSaveFileBytes_shouldStayWhatEarlierBuildsUploadAndFetch() {
+        // Another machine may run an older or newer build: a lower limit there refuses files this one uploaded
+        assertEquals(16 * 1024 * 1024, DriveFileUtil.MAX_SAVE_FILE_BYTES);
+    }
+
+    @Test
+    void encodeForUpload_atTheLimit_returnsEveryByte() throws Exception {
+        String content = "a".repeat(DriveFileUtil.MAX_SAVE_FILE_BYTES);
+
+        assertEquals(DriveFileUtil.MAX_SAVE_FILE_BYTES, DriveFileUtil.encodeForUpload(content).length);
+    }
+
+    @Test
+    void encodeForUpload_oneBytePastTheLimit_shouldRefuseAndNameTheLimit() {
+        String content = "a".repeat(DriveFileUtil.MAX_SAVE_FILE_BYTES + 1);
+
+        SyncException e = assertThrows(SyncException.class, () -> DriveFileUtil.encodeForUpload(content));
+
+        assertTrue(e.getMessage().contains("16 MB"), e.getMessage());
+    }
+
+    @Test
+    void encodeForUpload_underTheLimitInCharactersButOverInBytes_shouldRefuse() {
+        // 'é' is two bytes in UTF-8, so this is half the limit in characters and one character more
+        String content = "é".repeat(DriveFileUtil.MAX_SAVE_FILE_BYTES / 2 + 1);
+
+        assertTrue(content.length() < DriveFileUtil.MAX_SAVE_FILE_BYTES);
+        assertThrows(SyncException.class, () -> DriveFileUtil.encodeForUpload(content));
+    }
+
+    @Test
+    void encodeForUpload_nonAsciiContents_shouldComeBackUnchangedFromAFetch() throws Exception {
+        String content = "[{\"key\":\"gitconfig\",\"fileContents\":\"name = José Ñúñez ✓ 日本\"}]";
+
+        byte[] uploaded = DriveFileUtil.encodeForUpload(content);
+        byte[] fetched = DriveFileUtil.readSaveFile(new ByteArrayInputStream(uploaded));
+
+        assertEquals(content, new String(fetched, StandardCharsets.UTF_8));
+        assertEquals(DriveFileUtil.md5Hex(uploaded), DriveFileUtil.md5Hex(fetched));
+    }
+
+    @Test
+    void encodeForUpload_null_shouldThrow() {
+        assertThrows(IllegalArgumentException.class, () -> DriveFileUtil.encodeForUpload(null));
     }
 
     @Test

@@ -113,7 +113,7 @@ public interface RemoteStore {
      * @throws SyncAuthenticationException if there is no stored credential, or it has expired or been revoked.
      * @throws SyncException               if the remote could not be reached or rejected the request.
      */
-    String upload(String content) throws SyncException;
+    @NotNull String upload(@NotNull String content) throws SyncException;
 
     /**
      * Authenticates with the remote and stores the resulting credential locally.

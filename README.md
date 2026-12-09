@@ -1,68 +1,90 @@
-# Dotfiles
+# dotfiles
 
-A simple command-line tool to manage, store, and restore your configuration files.
+A command-line tool that saves your config files under short keys and puts them back where they belong.
 
-## Features
+Save a file such as `.bashrc` once, and dotfiles keeps a copy of its contents along with where it came from. On a fresh
+install, or after a bad edit, put it back with one command. It runs on Linux, macOS and Windows, anywhere Java 25 runs.
 
-- **Centralized Storage**: Save your dotfiles in a single internal storage.
-- **Easy Restoration**: Quickly restore files to their original or custom locations.
-- **Safety First**: Confirmation prompts before overwriting files.
-- **Path Abstraction**: Handles `~` home directory references automatically.
-- **Logging**: Keeps track of operations for debugging.
+```bash
+dotfiles save -k bashrc -f ~/.bashrc   # keep a copy of ~/.bashrc under the key "bashrc"
+dotfiles list                          # see everything that's saved
+dotfiles view bashrc                   # show where it lives and what's in it
+dotfiles place bashrc                  # write it back to ~/.bashrc
+dotfiles update bashrc                 # replace the saved copy after editing the file
+```
+
+dotfiles asks before anything it can't undo: it won't overwrite a file, replace a saved copy or delete its own data
+until you answer `y`.
 
 ## Installation
 
-### Prerequisites
-
-- Java 22 or higher.
-- Maven (for building).
-
-### Build
+dotfiles has no release yet, so build it from source. You need JDK 25 or newer and Maven 3.6.3 or newer; the build
+stops with a message if either is too old.
 
 ```bash
-mvn clean package
+git clone https://github.com/Andruid929/dotfiles.git
+cd dotfiles
+mvn package
 ```
 
-The executable JAR will be located in the `target` directory.
-
-## Usage
-
-Run the tool using the generated JAR:
+This runs the tests and writes `target/dotfiles.jar`, the only file you need to keep. Copy it somewhere it won't move
+and give it a short command. On Linux and macOS:
 
 ```bash
-java -jar target/dotfiles.jar [COMMAND] [OPTIONS]
+mkdir -p ~/.local/bin
+cp target/dotfiles.jar ~/.local/bin/
+echo "alias dotfiles='java -jar ~/.local/bin/dotfiles.jar'" >> ~/.bashrc   # or ~/.zshrc
 ```
 
-**Hint:** You can set an alias to avoid typing down the entire command each time
+On Windows, put the jar in a folder on your `PATH` with a `dotfiles.cmd` beside it holding
+`@java -jar "%~dp0dotfiles.jar" %*`, where `%~dp0` is the folder the `.cmd` file is in. Open a new terminal
+afterwards, then check it works with `dotfiles --version`.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| `save -k <key> -f <file>` | Save a file under a new key |
+| `list` | List every saved dotfile |
+| `view <key>` | Show where a dotfile belongs and what's in it |
+| `place <key> [-p <path>] [-f]` | Write a dotfile back to disk. `-p` places it somewhere else (end the path with `#` to keep the saved filename in that folder), `-f` creates missing folders |
+| `update <key> [-k <new key>] [-p <new path>] [-d]` | Re-read the file into the saved copy, rename it or change where it belongs. `-d` changes the key or path without reading |
+| `remove <key>` | Forget a dotfile. The file on disk is left alone |
+| `config [-s <key:value>] [-r <key\|all>]` | List, set or reset dotfiles' settings |
+| `log [-r]` | Show where the log file is, and with `-r` print it |
+| `purge [-l] [-s] [-a]` | Delete dotfiles' save and log files. `-l` keeps the log, `-s` keeps the save file, `-a` deletes the whole app folder |
+
+Every command takes `-h` for its own help. A relative path counts from the folder you run the command in.
+
+## What it saves
+
+- **Text files**, read and written as UTF-8. It isn't meant for binary files.
+- **One file per key.** To keep a folder of configs, save each file under its own key.
+- **Contents and location only.** Permissions, ownership and timestamps aren't saved.
+- **No empty files**, since there would be nothing to put back.
+
+Saved locations are kept with your home folder as `~`, so the same entry works for another user name or machine.
+
+## Where your data is kept
+
+Everything lives in a `dotfiles` folder inside the `Documents` folder in your home folder (even if your system has
+moved Documents elsewhere, such as into OneDrive):
+
+| File | What it holds |
+| --- | --- |
+| `.files` | Every saved dotfile, as JSON |
+| `.config` | dotfiles' own settings |
+| `events.log` | A log of what each command did |
+
+`.files` is the only copy of your saved dotfiles, so back it up with the rest of your documents.
+
+## Development
 
 ```bash
-alias dotfiles="java -jar target/dotfiles.jar"
+mvn compile                          # build
+mvn test                             # run the tests
+mvn test -Dtest=DotfileTest          # run one test class
+java -jar target/dotfiles.jar -h     # run a packaged build
 ```
 
-And then simply run
-
-```bash
-dotfiles [COMMAND] [OPTIONS]
-```
-
-### Available Commands
-
-- `save -k <key> -f <file>`: Save a new config file.
-- `list`: List all currently saved files.
-- `view <key>`: View details and content of a saved file.
-- `place <key> [-p <path>] [-f]`: Restore a file to its location.
-    - `-p, --path`: Override the original path. Use `#` at the end of the path to keep the original filename in that
-      directory.
-    - `-f`: Create missing parent directories.
-- `update <key> [-k <newKey>] [-p <newPath>] [-d]`: Update a saved entry.
-    - `-d`: By default, the `update` command reads the saved file so this flag tells the app not to read the saved file
-- `remove <key>`: Remove an entry from storage (does not delete the physical file).
-- `logs [-r]`: Locate the logs file.
-    - `-r`: Locate the file and then read it
-- `purge [-l] [-s]`: Delete application data (logs and/or saved files).
-    - `-l`: Exclude the logs file from the purge
-    - `-s`: Exclude the save file from the purge
-
-## Data Storage
-
-By default, dotfiles and logs are stored in your user's Documents folder under a `dotfiles` directory.
+Day-to-day work happens on the `work` branch, which is merged into `master` through pull requests.

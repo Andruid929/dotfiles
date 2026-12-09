@@ -13,7 +13,7 @@ import picocli.CommandLine.Option;
 /**
  * Command to locate and optionally read the application log file.
  */
-@Command(name = "logs", description = "Locate the log file")
+@Command(name = "log", description = "Locate the log file")
 public class LogCommand extends CommandAction {
 
     @Option(names = {"-r", "--read"}, description = "Display the location and then read it")
@@ -21,7 +21,7 @@ public class LogCommand extends CommandAction {
 
     @Override
     public Integer call() {
-        UserNotification.notify("You can find the logs at '{}'", FilePaths.LOG_FILE);
+        UserNotification.notify("You can find the log file at '{}'", FilePaths.LOG_FILE);
         UserNotification.notify("");
 
         if (readLogs) {

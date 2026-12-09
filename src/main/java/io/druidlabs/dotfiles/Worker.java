@@ -15,10 +15,10 @@ import java.util.HashSet;
 import java.util.Set;
 
 import io.druidlabs.dotfiles.config.Configuration;
-import io.druidlabs.dotfiles.exceptions.DuplicateKeysException;
 import io.druidlabs.dotfiles.io.IOTasks;
 import io.druidlabs.dotfiles.persistence.JsonPersistence;
 import io.druidlabs.dotfiles.persistence.Persistence;
+import io.druidlabs.dotfiles.transformer.JsonHandler;
 import io.druidlabs.dotfiles.util.ExceptionUtil;
 import io.druidlabs.dotfiles.util.UserNotification;
 import picocli.CommandLine;
@@ -118,11 +118,11 @@ public final class Worker {
 
                 System.exit(CommandLine.ExitCode.SOFTWARE);
 
-            } else if (ioe instanceof DuplicateKeysException dke) {
-                message = interpolate("Failed to process saved dotfiles. {}", dke.getMessage());
+            } else if (ioe instanceof JsonProcessingException jpe) {
+                String reason = JsonHandler.describeParseFailure(jpe);
 
-            } else if (ioe instanceof JsonProcessingException) {
-                message = "Failed to process saved dotfiles";
+                message = (reason == null) ? "Failed to process saved dotfiles"
+                        : interpolate("Failed to process saved dotfiles. {}", reason);
 
             } else {
                 message = "Error occurred initialising program";

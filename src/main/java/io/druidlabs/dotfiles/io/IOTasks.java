@@ -1,6 +1,9 @@
 package io.druidlabs.dotfiles.io;
 
-import static io.druidlabs.dotfiles.constants.FilePaths.*;
+import static io.druidlabs.dotfiles.constants.FilePaths.APP_FOLDER_DIR;
+import static io.druidlabs.dotfiles.constants.FilePaths.CONFIG_FILE;
+import static io.druidlabs.dotfiles.constants.FilePaths.LOG_FILE;
+import static io.druidlabs.dotfiles.constants.FilePaths.SAVE_FILE;
 
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;

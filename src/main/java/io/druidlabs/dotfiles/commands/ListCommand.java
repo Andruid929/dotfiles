@@ -1,0 +1,55 @@
+package io.druidlabs.dotfiles.commands;
+
+import java.util.Comparator;
+import java.util.List;
+import java.util.Set;
+
+import io.druidlabs.dotfiles.Dotfile;
+import io.druidlabs.dotfiles.Worker;
+import io.druidlabs.dotfiles.util.UserNotification;
+import picocli.CommandLine.Command;
+import picocli.CommandLine.ExitCode;
+
+/**
+ * Command to list all currently managed dotfiles.
+ * Displays a table with index, key, and the original file path for each entry, one row per dotfile, sorted by key. The
+ * key column is as wide as the longest key, so the paths line up however long the keys are.
+ */
+@Command(name = "list", description = "List all saved files")
+public final class ListCommand extends CommandAction {
+
+    @Override
+    public Integer call() {
+        Set<Dotfile> loadedDotfiles = Worker.getLoadedDotfilesSet();
+
+        if (loadedDotfiles.isEmpty()) {
+            UserNotification.notify("Nothing to see here... yet");
+
+            return ExitCode.OK;
+        }
+
+        int count = 0;
+
+        List<Dotfile> sortedDotfiles = loadedDotfiles.stream()
+                .sorted(Comparator.comparing(Dotfile::getKey))
+                .toList();
+
+        int keyWidth = sortedDotfiles.stream()
+                .mapToInt(dotfile -> dotfile.getKey().length())
+                .max()
+                .orElse(0);
+
+        keyWidth = Math.max(keyWidth, 3);
+
+        String format = "%-5s %-" + keyWidth + "s  %s";
+        UserNotification.notify(format.formatted("Num", "Key", "Filepath"));
+        UserNotification.notify(format.formatted("---", "---", "--------"));
+
+        for (Dotfile dotfile : sortedDotfiles) {
+            UserNotification.notify(format.formatted(++count, dotfile.getKey(), dotfile.getPathToFile()));
+        }
+
+        return ExitCode.OK;
+    }
+
+}

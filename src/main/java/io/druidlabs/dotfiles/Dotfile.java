@@ -22,6 +22,18 @@ import io.druidlabs.dotfiles.util.PathUtil;
 public final class Dotfile {
 
     /**
+     * The messages for a missing or blank value, shared by the constructor and the setters so the same mistake reads
+     * the same wherever it's caught. {@code save} shows them as "You left something blank: ...".
+     */
+    private static final String KEY_REQUIRED = "Key is required";
+
+    private static final String FILE_CONTENTS_REQUIRED = "File contents are required";
+
+    private static final String FILE_PATH_REQUIRED = "File path is required";
+
+    private static final String FILENAME_REQUIRED = "Filename is required";
+
+    /**
      * Always lower-case, and the only field used for equality.
      */
     @NotNull
@@ -53,7 +65,8 @@ public final class Dotfile {
      * @param fileContents the text content of the file.
      * @param filePath     the directory path where the file is located.
      * @param filename     the name of the file.
-     * @throws BlankValueException if key, fileContents or filename are blank.
+     * @throws BlankValueException if key, fileContents or filename is missing or blank, or filePath is missing. A
+     *                             blank filePath is the home folder.
      */
     @JsonCreator
     public Dotfile(
@@ -61,29 +74,42 @@ public final class Dotfile {
             @NotNull @JsonProperty("fileContents") String fileContents,
             @NotNull @JsonProperty("filePath") String filePath,
             @NotNull @JsonProperty("filename") String filename) {
-        checkForBlanks(key, fileContents);
-
-        if (filename.isBlank()) {
-            throw new BlankValueException("Filename cannot be blank");
-        }
-
-        this.key = key.toLowerCase(Locale.ROOT);
-        this.fileContents = fileContents;
-        this.shortFilePath = PathUtil.shortenPath(filePath); //Shorten the path if necessary
-        this.filename = filename;
+        this.key = requireText(key, KEY_REQUIRED).toLowerCase(Locale.ROOT);
+        this.fileContents = requireText(fileContents, FILE_CONTENTS_REQUIRED);
+        this.shortFilePath = PathUtil.shortenPath(requireFolder(filePath)); //Shorten the path if necessary
+        this.filename = requireText(filename, FILENAME_REQUIRED);
     }
 
     /**
-     * @throws BlankValueException if {@code key} or {@code fileContents} is blank.
+     * Checks a value every dotfile needs. Its parameter isn't {@code @NotNull} on purpose: Jackson passes {@code null}
+     * for a field missing from the JSON, such as one deleted in a hand edit, whatever the constructor declares.
+     *
+     * @param value   the value to check.
+     * @param message the message if it's missing or blank.
+     * @return {@code value}.
+     * @throws BlankValueException if {@code value} is {@code null} or blank.
      */
-    private void checkForBlanks(@NotNull String key, String fileContents) {
-        if (key.isBlank()) {
-            throw new BlankValueException("Key is required");
+    private static @NotNull String requireText(String value, @NotNull String message) {
+        if (value == null || value.isBlank()) {
+            throw new BlankValueException(message);
         }
 
-        if (fileContents.isBlank()) {
-            throw new BlankValueException("File contents are required");
+        return value;
+    }
+
+    /**
+     * Checks the folder is there. Unlike the other values it may be blank, which means the home folder.
+     *
+     * @param folder the folder to check.
+     * @return {@code folder}.
+     * @throws BlankValueException if {@code folder} is {@code null}, such as when the field is missing from the JSON.
+     */
+    private static @NotNull String requireFolder(String folder) {
+        if (folder == null) {
+            throw new BlankValueException(FILE_PATH_REQUIRED);
         }
+
+        return folder;
     }
 
     /**
@@ -107,14 +133,10 @@ public final class Dotfile {
      * one could not be loaded again.
      *
      * @param key the new key.
-     * @throws BlankValueException if {@code key} is blank. The key is left unchanged.
+     * @throws BlankValueException if {@code key} is {@code null} or blank. The key is left unchanged.
      */
     public void setKey(@NotNull String key) {
-        if (key.isBlank()) {
-            throw new BlankValueException("Dotfile key cannot be blank");
-        }
-
-        this.key = key.toLowerCase(Locale.ROOT);
+        this.key = requireText(key, KEY_REQUIRED).toLowerCase(Locale.ROOT);
     }
 
     /**
@@ -129,14 +151,10 @@ public final class Dotfile {
      * Renames the file, keeping its folder.
      *
      * @param filename the new file name, without a folder.
-     * @throws BlankValueException if {@code filename} is blank.
+     * @throws BlankValueException if {@code filename} is {@code null} or blank. The name is left unchanged.
      */
     public void setFilename(@NotNull String filename) {
-        if (filename.isBlank()) {
-            throw new BlankValueException("DotFILEs needs at least a FILEname");
-        }
-
-        this.filename = filename;
+        this.filename = requireText(filename, FILENAME_REQUIRED);
     }
 
     /**
@@ -152,14 +170,10 @@ public final class Dotfile {
      * dotfile with them could not be loaded again.
      *
      * @param fileContents the new contents.
-     * @throws BlankValueException if {@code fileContents} is blank. The contents are left unchanged.
+     * @throws BlankValueException if {@code fileContents} is {@code null} or blank. The contents are left unchanged.
      */
     public void setFileContents(@NotNull String fileContents) {
-        if (fileContents.isBlank()) {
-            throw new BlankValueException("Dotfile's contents cannot be blank");
-        }
-
-        this.fileContents = fileContents;
+        this.fileContents = requireText(fileContents, FILE_CONTENTS_REQUIRED);
     }
 
     /**
@@ -185,9 +199,10 @@ public final class Dotfile {
      * {@code ~}.
      *
      * @param filePath the new folder, or a blank string for the home folder.
+     * @throws BlankValueException if {@code filePath} is {@code null}. The folder is left unchanged.
      */
     public void setFilePath(@NotNull String filePath) {
-        this.shortFilePath = PathUtil.shortenPath(filePath);
+        this.shortFilePath = PathUtil.shortenPath(requireFolder(filePath));
     }
 
     @Override

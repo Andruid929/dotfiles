@@ -5,13 +5,13 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import io.druidlabs.dotfiles.commands.ConfigCommand;
-import io.druidlabs.dotfiles.commands.ListAllCommand;
+import io.druidlabs.dotfiles.commands.ListCommand;
 import io.druidlabs.dotfiles.commands.LogCommand;
-import io.druidlabs.dotfiles.commands.NewEntryCommand;
 import io.druidlabs.dotfiles.commands.PlaceCommand;
 import io.druidlabs.dotfiles.commands.PurgeCommand;
-import io.druidlabs.dotfiles.commands.RemoveEntryCommand;
-import io.druidlabs.dotfiles.commands.UpdateEntryCommand;
+import io.druidlabs.dotfiles.commands.RemoveCommand;
+import io.druidlabs.dotfiles.commands.SaveCommand;
+import io.druidlabs.dotfiles.commands.UpdateCommand;
 import io.druidlabs.dotfiles.commands.ViewCommand;
 import io.druidlabs.dotfiles.commands.sync.LoginCommand;
 import io.druidlabs.dotfiles.commands.sync.LogoutCommand;
@@ -34,11 +34,11 @@ import picocli.CommandLine.Option;
         description = "Save and restore config files",
         versionProvider = ManifestVersionProvider.class,
         subcommands = {
-                NewEntryCommand.class,
+                SaveCommand.class,
                 PurgeCommand.class,
-                ListAllCommand.class,
-                RemoveEntryCommand.class,
-                UpdateEntryCommand.class,
+                ListCommand.class,
+                RemoveCommand.class,
+                UpdateCommand.class,
                 ViewCommand.class,
                 PlaceCommand.class,
                 LogCommand.class,

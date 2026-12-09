@@ -51,7 +51,7 @@ afterwards, then check it works with `dotfiles --version`.
 | `update <key> [-k <new key>] [-p <new path>] [-d]` | Re-read the file into the saved copy, rename it or change where it belongs. `-d` changes the key or path without reading |
 | `remove <key>` | Forget a dotfile. The file on disk is left alone |
 | `config [-s <key:value>] [-r <key\|all>]` | List, set or reset dotfiles' settings |
-| `logs [-r]` | Show where the log file is, and with `-r` print it |
+| `log [-r]` | Show where the log file is, and with `-r` print it |
 | `purge [-l] [-s] [-a]` | Delete dotfiles' save and log files. `-l` keeps the log, `-s` keeps the save file, `-a` deletes the whole app folder |
 
 Every command takes `-h` for its own help. A relative path counts from the folder you run the command in.

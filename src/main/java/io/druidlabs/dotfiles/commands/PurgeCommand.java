@@ -25,7 +25,7 @@ import picocli.CommandLine.Option;
 @Command(name = "purge", description = "Delete this program's save and log files or exclude either")
 public final class PurgeCommand extends CommandAction {
 
-    @Option(names = {"-l", "--log"}, description = "Don't delete the logs file")
+    @Option(names = {"-l", "--log"}, description = "Don't delete the log file")
     boolean excludeLog = false;
 
     @Option(names = {"-s", "--save"}, description = "Don't delete the save file, or its sync snapshot and backups")

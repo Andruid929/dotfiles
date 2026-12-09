@@ -16,7 +16,7 @@ import picocli.CommandLine.ExitCode;
  * key column is as wide as the longest key, so the paths line up however long the keys are.
  */
 @Command(name = "list", description = "List all saved files")
-public final class ListAllCommand extends CommandAction {
+public final class ListCommand extends CommandAction {
 
     @Override
     public Integer call() {

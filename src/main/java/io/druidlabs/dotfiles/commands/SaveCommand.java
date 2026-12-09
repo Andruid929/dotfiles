@@ -23,7 +23,7 @@ import picocli.CommandLine.Option;
  * Reads the content of the specified file and stores it with a unique key.
  */
 @Command(name = "save", description = "Save new config")
-public final class NewEntryCommand extends CommandAction {
+public final class SaveCommand extends CommandAction {
 
     @Option(names = {"-k", "--key"}, required = true, description = "The key for this file")
     String key;

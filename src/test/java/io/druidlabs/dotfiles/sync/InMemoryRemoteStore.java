@@ -129,7 +129,7 @@ public final class InMemoryRemoteStore implements RemoteStore {
     }
 
     @Override
-    public String upload(@NotNull String content) throws SyncException {
+    public @NotNull String upload(@NotNull String content) throws SyncException {
         if (uploadFailure != null) {
             throw uploadFailure;
         }

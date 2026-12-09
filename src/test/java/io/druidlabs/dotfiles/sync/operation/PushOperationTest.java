@@ -327,10 +327,13 @@ class PushOperationTest {
         RemoteUnreadableException e = assertThrows(RemoteUnreadableException.class,
                 () -> push.prepare(dotfiles()));
 
-        assertEquals("Failed to read the dotfiles on Google Drive because the save file isn't valid. Fix or delete "
-                + "it on Google Drive, then push again", e.getMessage());
+        assertEquals("Failed to read the dotfiles on Google Drive. Check near line 1, column 70. Fix or delete the "
+                + "save file on Google Drive, then push again", e.getMessage());
         assertFalse(e.getMessage().contains(SECRET));
+
+        //The cause goes into events.log with the command's message
         assertInstanceOf(JsonProcessingException.class, e.getCause());
+        assertFalse(e.getCause().getMessage().contains(SECRET));
         assertNothingWritten(null);
     }
 

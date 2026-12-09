@@ -18,7 +18,6 @@ import java.util.Set;
 import io.druidlabs.dotfiles.Dotfile;
 import io.druidlabs.dotfiles.backup.BackupStore;
 import io.druidlabs.dotfiles.constants.FilePaths;
-import io.druidlabs.dotfiles.exceptions.DuplicateKeysException;
 import io.druidlabs.dotfiles.persistence.SyncSnapshotIO;
 import io.druidlabs.dotfiles.sync.FetchResult;
 import io.druidlabs.dotfiles.sync.RemoteStore;
@@ -187,9 +186,9 @@ public final class PushOperation {
     }
 
     /**
-     * Builds the message for a remote save file that can't be read. Only a duplicate key is named: Jackson's own
-     * messages quote the file (the mapper includes the source in locations), and the file can hold secrets such as a
-     * saved {@code .netrc}.
+     * Builds the message for a remote save file that can't be read, through
+     * {@link JsonHandler#describeParseFailure}, so it says where the file breaks without quoting any of it: the file
+     * can hold secrets such as a saved {@code .netrc}.
      *
      * @param e        why the file couldn't be read.
      * @param provider the provider the file is on.
@@ -198,9 +197,11 @@ public final class PushOperation {
     private static @NotNull String remoteUnreadableMessage(@NotNull JsonProcessingException e, @NotNull SyncProvider provider) {
         String providerName = provider.getName();
 
-        if (e instanceof DuplicateKeysException) {
+        String reason = JsonHandler.describeParseFailure(e);
+
+        if (reason != null) {
             return interpolate("Failed to read the dotfiles on {}. {}. Fix or delete the save file on {}, then push "
-                    + "again", providerName, e.getMessage(), providerName);
+                    + "again", providerName, reason, providerName);
         }
 
         return interpolate("Failed to read the dotfiles on {} because the save file isn't valid. Fix or delete it on "

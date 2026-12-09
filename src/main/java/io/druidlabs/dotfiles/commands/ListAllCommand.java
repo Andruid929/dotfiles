@@ -1,8 +1,7 @@
 package io.druidlabs.dotfiles.commands;
 
-import org.jetbrains.annotations.Contract;
-import org.jetbrains.annotations.NotNull;
-
+import java.util.Comparator;
+import java.util.List;
 import java.util.Set;
 
 import io.druidlabs.dotfiles.Dotfile;
@@ -13,7 +12,8 @@ import picocli.CommandLine.ExitCode;
 
 /**
  * Command to list all currently managed dotfiles.
- * Displays a table with index, key, and the original file path for each entry.
+ * Displays a table with index, key, and the original file path for each entry, one row per dotfile, sorted by key. The
+ * key column is as wide as the longest key, so the paths line up however long the keys are.
  */
 @Command(name = "list", description = "List all saved files")
 public final class ListAllCommand extends CommandAction {
@@ -30,28 +30,26 @@ public final class ListAllCommand extends CommandAction {
 
         int count = 0;
 
-        UserNotification.notify(formatOutput("Num", "Key", "Filepath"));
+        List<Dotfile> sortedDotfiles = loadedDotfiles.stream()
+                .sorted(Comparator.comparing(Dotfile::getKey))
+                .toList();
 
-        UserNotification.notify(formatOutput("---", "---", "--------"));
+        int keyWidth = sortedDotfiles.stream()
+                .mapToInt(dotfile -> dotfile.getKey().length())
+                .max()
+                .orElse(0);
 
-        for (Dotfile dotfile : loadedDotfiles) {
-            String pathToFile = dotfile.getPathToFile().toString();
+        keyWidth = Math.max(keyWidth, 3);
 
-            String output = formatOutput(String.valueOf(++count), dotfile.getKey(), pathToFile);
+        String format = "%-5s %-" + keyWidth + "s  %s";
+        UserNotification.notify(format.formatted("Num", "Key", "Filepath"));
+        UserNotification.notify(format.formatted("---", "---", "--------"));
 
-            UserNotification.notify(output);
-            UserNotification.notify("");
+        for (Dotfile dotfile : sortedDotfiles) {
+            UserNotification.notify(format.formatted(++count, dotfile.getKey(), dotfile.getPathToFile()));
         }
 
         return ExitCode.OK;
     }
 
-    /**
-     * Formats one row of the list in fixed-width columns: number, key, then file path.
-     */
-    @NotNull
-    @Contract(pure = true)
-    private String formatOutput(String arg1, String arg2, String arg3) {
-        return String.format("%-5s %-12s %s", arg1, arg2, arg3);
-    }
 }

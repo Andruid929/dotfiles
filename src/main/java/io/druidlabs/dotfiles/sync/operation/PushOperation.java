@@ -385,7 +385,7 @@ public final class PushOperation {
 
     /**
      * Builds the message for a remote save file that can't be read, through
-     * {@link JsonHandler#describeParseFailure}, so it says where the file breaks without quoting any of it: the file
+     * {@link ExceptionUtil#describeParseFailure}, so it says where the file breaks without quoting any of it: the file
      * can hold secrets such as a saved {@code .netrc}.
      *
      * @param e        why the file couldn't be read.
@@ -395,7 +395,7 @@ public final class PushOperation {
     private static @NotNull String remoteUnreadableMessage(@NotNull JsonProcessingException e, @NotNull SyncProvider provider) {
         String providerName = provider.getName();
 
-        String reason = JsonHandler.describeParseFailure(e);
+        String reason = ExceptionUtil.describeParseFailure(e);
 
         if (reason != null) {
             return interpolate("Failed to read the dotfiles on {}. {}. Fix or delete the save file on {}, then push "

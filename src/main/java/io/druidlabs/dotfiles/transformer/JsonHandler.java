@@ -1,8 +1,5 @@
 package io.druidlabs.dotfiles.transformer;
 
-import static io.github.andruid929.leutils.stringutil.StringFormatter.interpolate;
-
-import com.fasterxml.jackson.core.JsonLocation;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.StreamReadFeature;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -12,7 +9,6 @@ import com.fasterxml.jackson.databind.json.JsonMapper;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
 
 import java.util.Collection;
 import java.util.Comparator;
@@ -20,7 +16,6 @@ import java.util.List;
 import java.util.Set;
 
 import io.druidlabs.dotfiles.Dotfile;
-import io.druidlabs.dotfiles.exceptions.BlankValueException;
 import io.druidlabs.dotfiles.exceptions.DuplicateKeysException;
 import io.druidlabs.dotfiles.util.DotfilesUtil;
 
@@ -120,41 +115,4 @@ public final class JsonHandler {
         return mapper.readValue(jsonString, reference);
     }
 
-    /**
-     * Describes why some JSON couldn't be read as dotfiles, for the user, without quoting any of it: the JSON can hold
-     * secrets, and Jackson's own messages can quote the token they stopped at (a value that lost its quotes in a hand
-     * edit, say). Only messages this program writes are used, with the line and column Jackson reports.
-     *
-     * @param e the failure from {@link #deserialiseToSet}.
-     * @return the duplicate keys ("Duplicate key: vimrc"), a missing or blank value with where it is ("File contents
-     * are required (near line 6, column 3)"), or where the JSON breaks ("Check near line 5, column 5"); {@code null} if
-     * Jackson gave no position and there's no message of this program's own to show.
-     */
-    public static @Nullable String describeParseFailure(@NotNull JsonProcessingException e) {
-        if (e instanceof DuplicateKeysException) {
-            return e.getMessage();
-        }
-
-        String position = describePosition(e.getLocation());
-
-        if (e.getCause() instanceof BlankValueException blank) {
-            return (position == null) ? blank.getMessage() : interpolate("{} ({})", blank.getMessage(), position);
-        }
-
-        return (position == null) ? null : "Check " + position;
-    }
-
-    /**
-     * @param location where Jackson stopped, or {@code null}.
-     * @return {@code near line N, column M}, or {@code null} if the location is missing or unknown. "Near", because
-     * Jackson reports where it stopped reading, which can be just past the mistake: a missing comma is reported at the
-     * start of the next field.
-     */
-    private static @Nullable String describePosition(@Nullable JsonLocation location) {
-        if (location == null || location.getLineNr() < 1) {
-            return null;
-        }
-
-        return interpolate("near line {}, column {}", location.getLineNr(), location.getColumnNr());
-    }
 }

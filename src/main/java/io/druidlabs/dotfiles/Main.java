@@ -15,6 +15,7 @@ import io.druidlabs.dotfiles.commands.UpdateCommand;
 import io.druidlabs.dotfiles.commands.ViewCommand;
 import io.druidlabs.dotfiles.commands.sync.LoginCommand;
 import io.druidlabs.dotfiles.commands.sync.LogoutCommand;
+import io.druidlabs.dotfiles.commands.sync.PushCommand;
 import io.druidlabs.dotfiles.commands.sync.StatusCommand;
 import io.druidlabs.dotfiles.constants.FilePaths;
 import io.druidlabs.dotfiles.util.ManifestVersionProvider;
@@ -45,7 +46,8 @@ import picocli.CommandLine.Option;
                 ConfigCommand.class,
                 LoginCommand.class,
                 LogoutCommand.class,
-                StatusCommand.class
+                StatusCommand.class,
+                PushCommand.class
         }
 )
 public class Main implements Runnable {

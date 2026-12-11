@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystemException;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
@@ -17,6 +18,8 @@ import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermission;
 import java.nio.file.attribute.PosixFilePermissions;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Set;
 
 class IOTasksTest {
@@ -91,5 +94,152 @@ class IOTasksTest {
 
         assertEquals("new", Files.readString(file));
         assertEquals(ownerOnly, Files.getPosixFilePermissions(file));
+    }
+
+    /**
+     * Log lines naming a dotfile saved from a folder with an accented name, and a value with a symbol. Each of these
+     * characters is two or three bytes in UTF-8; decoded a byte at a time, {@code é} came out as {@code Ã©}.
+     */
+    @Test
+    void readLastLines_ofLogWithNonAsciiText_shouldKeepEveryCharacter() throws IOException {
+        Path log = Files.writeString(folder.resolve("events.log"), """
+                2026-12-11 15:00:00 [main] INFO  SaveCommand - Successfully added new file with key 'vimrc'
+                2026-12-11 15:01:00 [main] INFO  SaveCommand - Saved '/home/zoë/Café notes/.vimrc'
+                2026-12-11 15:02:00 [main] INFO  UpdateCommand - Thermostat set to 21 ℃ 😀
+                """);
+
+        List<String> lines = IOTasks.readLastLines(log, 2);
+
+        assertEquals(List.of(
+                "2026-12-11 15:01:00 [main] INFO  SaveCommand - Saved '/home/zoë/Café notes/.vimrc'",
+                "2026-12-11 15:02:00 [main] INFO  UpdateCommand - Thermostat set to 21 ℃ 😀"), lines);
+    }
+
+    /**
+     * A file read in 8 KB blocks can have a multi-byte character fall across the edge of a block, and decoding a block
+     * on its own garbles it. Here {@code ℃} sits across both edges a change could bring: 8 KB back from the end of the
+     * file, where the backwards scan's first block starts, and 8 KB on from where the lines returned start. A long line
+     * of output from a command can put it there.
+     */
+    @Test
+    void readLastLines_withCharacterAcrossTheEdgeOfABlock_shouldReadItWhole() throws IOException {
+        String longLine = "a".repeat(8191) + "℃";
+
+        StringBuilder log = new StringBuilder("2026-12-11 14:00:00 earlier line\n").append(longLine).append('\n');
+
+        for (int i = 0; i < 81; i++) {
+            log.repeat("x", 99).append('\n');
+        }
+
+        log.repeat("y", 88).append('\n');
+
+        byte[] bytes = log.toString().getBytes(StandardCharsets.UTF_8);
+
+        int linesStart = log.indexOf(longLine);
+        int symbolMiddle = linesStart + 8191 + 1;
+
+        assertEquals(bytes.length - 8192, symbolMiddle, "℃ isn't across the edge 8 KB back from the end");
+        assertEquals(linesStart + 8192, symbolMiddle, "℃ isn't across the edge 8 KB on from the lines' start");
+
+        Path file = Files.write(folder.resolve("events.log"), bytes);
+
+        List<String> lines = IOTasks.readLastLines(file, 83);
+
+        assertEquals(83, lines.size());
+        assertEquals(longLine, lines.getFirst());
+        assertEquals("y".repeat(88), lines.getLast());
+    }
+
+    /**
+     * A log many blocks long, read at {@code log -r}'s cap of 200 lines.
+     */
+    @Test
+    void readLastLines_ofLongLog_shouldReturnOnlyTheLastLinesInOrder() throws IOException {
+        List<String> all = new ArrayList<>();
+
+        for (int i = 1; i <= 1000; i++) {
+            all.add("2026-12-11 15:00:00 [main] DEBUG LogCommand - Line " + i);
+        }
+
+        Path log = Files.writeString(folder.resolve("events.log"), String.join("\n", all) + "\n");
+
+        assertEquals(all.subList(800, 1000), IOTasks.readLastLines(log, 200));
+    }
+
+    /**
+     * A log whose last line was cut off, by a crash or a power cut in the middle of a write, so it has no newline.
+     */
+    @Test
+    void readLastLines_ofLogCutOffMidLine_shouldCountThePartialLine() throws IOException {
+        Path log = Files.writeString(folder.resolve("events.log"), "first\nsecond\nthird, cut o");
+
+        assertEquals(List.of("second", "third, cut o"), IOTasks.readLastLines(log, 2));
+    }
+
+    /**
+     * The final newline ends the last line; it doesn't start an empty one, so asking for one line gets the last real
+     * line.
+     */
+    @Test
+    void readLastLines_forOneLine_shouldSkipTheFinalNewline() throws IOException {
+        Path log = Files.writeString(folder.resolve("events.log"), "first\nlast\n");
+
+        assertEquals(List.of("last"), IOTasks.readLastLines(log, 1));
+    }
+
+    /**
+     * A log copied over from Windows, with {@code \r\n} line endings.
+     */
+    @Test
+    void readLastLines_ofLogWithWindowsLineEndings_shouldLeaveNoCarriageReturns() throws IOException {
+        Path log = Files.writeString(folder.resolve("events.log"), "first\r\nsecond\r\nthird\r\n");
+
+        assertEquals(List.of("second", "third"), IOTasks.readLastLines(log, 2));
+    }
+
+    /**
+     * A fresh install's log, shorter than the number of lines asked for.
+     */
+    @Test
+    void readLastLines_ofLogShorterThanAsked_shouldReturnEveryLine() throws IOException {
+        Path log = Files.writeString(folder.resolve("events.log"), "first\nsecond\n");
+
+        assertEquals(List.of("first", "second"), IOTasks.readLastLines(log, 200));
+    }
+
+    /**
+     * The log as {@code validateAppPaths()} creates it, before anything is logged.
+     */
+    @Test
+    void readLastLines_ofEmptyLog_shouldReturnNothing() throws IOException {
+        Path log = Files.createFile(folder.resolve("events.log"));
+
+        assertTrue(IOTasks.readLastLines(log, 5).isEmpty());
+    }
+
+    /**
+     * Blank lines are lines, as in {@code tail}, so they count towards the number asked for.
+     */
+    @Test
+    void readLastLines_withBlankLines_shouldCountThem() throws IOException {
+        Path log = Files.writeString(folder.resolve("events.log"), "first\n\nlast\n");
+
+        assertEquals(List.of("", "last"), IOTasks.readLastLines(log, 2));
+    }
+
+    @Test
+    void readLastLines_withCountBelowOne_shouldThrow() throws IOException {
+        Path log = Files.writeString(folder.resolve("events.log"), "first\n");
+
+        assertThrows(IllegalArgumentException.class, () -> IOTasks.readLastLines(log, 0));
+        assertThrows(IllegalArgumentException.class, () -> IOTasks.readLastLines(log, -1));
+    }
+
+    /**
+     * The log deleted by {@code purge} or by hand.
+     */
+    @Test
+    void readLastLines_ofMissingFile_shouldThrowNoSuchFile() {
+        assertThrows(NoSuchFileException.class, () -> IOTasks.readLastLines(folder.resolve("events.log"), 5));
     }
 }

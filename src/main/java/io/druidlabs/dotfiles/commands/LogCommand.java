@@ -1,14 +1,17 @@
 package io.druidlabs.dotfiles.commands;
 
 import java.io.IOException;
-import java.nio.file.Files;
+import java.util.List;
 
 import io.druidlabs.dotfiles.constants.FilePaths;
+import io.druidlabs.dotfiles.io.IOTasks;
 import io.druidlabs.dotfiles.util.ExceptionUtil;
 import io.druidlabs.dotfiles.util.UserNotification;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.ExitCode;
+import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Option;
+import picocli.CommandLine.Spec;
 
 /**
  * Command to locate and optionally read the application log file.
@@ -16,39 +19,87 @@ import picocli.CommandLine.Option;
 @Command(name = "log", description = "Locate the log file")
 public class LogCommand extends CommandAction {
 
+    private static final int MAX_READABLE_LINES = 200;
+
+    @Spec
+    CommandSpec spec;
+
     @Option(names = {"-r", "--read"}, description = "Display the location and then read it")
     boolean readLogs = false;
 
+    @Option(names = {"-n"}, description = "The number of lines to read from the log")
+    int numberOfLines = MAX_READABLE_LINES;
+
     @Override
     public Integer call() {
-        UserNotification.notify("You can find the log file at '{}'", FilePaths.LOG_FILE);
-        UserNotification.notify("");
+        boolean isNumberSpecified = spec.commandLine()
+                .getParseResult()
+                .hasMatchedOption("-n");
 
-        if (readLogs) {
-            String logContents;
+        if (!readLogs && isNumberSpecified) {
+            UserNotification.notifyFailure("'-n' used without '-r'");
 
-            try {
-                logContents = Files.readString(FilePaths.LOG_FILE);
-
-            } catch (IOException e) {
-                String message = ExceptionUtil.describeIOFailure(e, "Failed to read log file because {}", "Failed to read log file");
-
-                notifyAndLogFailureWithException(message, e);
-
-                return ExitCode.SOFTWARE;
-            }
-
-            if (logContents.isBlank()) {
-                System.out.println("Wow, such empty");
-
-                return ExitCode.OK;
-            }
-
-            System.out.println(logContents);
-
-            LOGGER.debug("Displayed logs to user");
+            return ExitCode.USAGE;
         }
+
+        if (!readLogs) {
+            UserNotification.notify("You can find the log file at '{}'", FilePaths.LOG_FILE);
+
+            return ExitCode.OK;
+        }
+
+        List<String> logContents;
+
+        if (numberOfLines > MAX_READABLE_LINES || numberOfLines < 1) {
+
+            if (numberOfLines == 0) {
+                UserNotification.notifyFailure("Number of lines to read cannot be zero");
+
+            } else if (numberOfLines < 0) {
+                UserNotification.notifyFailure("Number of lines to read cannot be negative");
+
+            } else {
+                UserNotification.notifyFailure("I can only read a max of {} lines from the log file",
+                        MAX_READABLE_LINES);
+            }
+
+            return ExitCode.USAGE;
+        }
+
+        UserNotification.notify("You can find the log file at '{}'", FilePaths.LOG_FILE);
+
+        try {
+            logContents = IOTasks.readLastLines(FilePaths.LOG_FILE, numberOfLines);
+
+        } catch (IOException e) {
+            String message = ExceptionUtil.describeIOFailure(e,
+                    "Failed to read log file because {}",
+                    "Failed to read log file");
+
+            notifyAndLogFailureWithException(message, e);
+
+            return ExitCode.SOFTWARE;
+        }
+
+        if (logContents.isEmpty()) {
+            UserNotification.notify("Wow, such empty");
+
+            return ExitCode.OK;
+        }
+
+        int linesRead = logContents.size();
+
+        String noun = (linesRead == 1) ? "line" : "lines";
+
+        UserNotification.notify("");
+        UserNotification.notify("Reading {} latest {} from the log file", linesRead, noun);
+        UserNotification.notify("---");
+
+        logContents.forEach(UserNotification::notify);
+
+        UserNotification.notify("---");
 
         return ExitCode.OK;
     }
+
 }

@@ -1,11 +1,13 @@
 package io.druidlabs.dotfiles.commands;
 
 import static io.github.andruid929.leutils.stringutil.StringFormatter.interpolate;
+import static io.github.andruid929.leutils.stringutil.StringFormatter.interpolateAll;
 
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 
 import io.druidlabs.dotfiles.Dotfile;
@@ -115,27 +117,42 @@ public final class UpdateCommand extends CommandAction {
         if (!doNotRead) {
             Path fileToRead = pathParts == null ? dotfile.getPathToFile() : Path.of(pathParts[0], pathParts[1]);
 
-            String question = interpolate("Update '{}' and replace its saved contents with '{}'?", key, fileToRead);
+            try {
+                contents = readContents(fileToRead);
 
-            if (confirm(question)) {
-                try {
-                    contents = readContents(fileToRead);
+            } catch (BlankValueException e) {
+                UserNotification.notifyFailure("{}, cannot update dotfile", e.getMessage());
 
-                } catch (BlankValueException e) {
-                    UserNotification.notifyFailure("{}, cannot update dotfile", e.getMessage());
+                return ExitCode.USAGE;
 
-                    return ExitCode.USAGE;
+            } catch (NoSuchFileException e) {
+                String message = interpolate("Cannot update contents because the file '{}' does not exist",
+                        fileToRead);
 
-                } catch (IOException e) {
-                    String message = ExceptionUtil.describeIOFailure(e, "Failed to update contents: {}",
-                            "Failed to update contents, IO error occurred");
+                notifyAndLogFailure(message);
 
-                    notifyAndLogFailureWithException(message, e);
+                //The saved file is gone, rather than a mistyped -p, so say how to point the dotfile somewhere else
+                if (pathParts == null) {
+                    String hint = interpolateAll("Use 'dotfiles update {} -p <file>' to read it from another file, "
+                            + "or 'dotfiles update {} -d -p <file>' to only change where it belongs", key);
 
-                    return ExitCode.SOFTWARE;
+                    UserNotification.notifyFailure(hint);
                 }
 
-            } else {
+                return ExitCode.USAGE;
+
+            } catch (IOException e) {
+                String message = ExceptionUtil.describeIOFailure(e, "Failed to update contents: {}",
+                        "Failed to update contents, IO error occurred");
+
+                notifyAndLogFailureWithException(message, e);
+
+                return ExitCode.SOFTWARE;
+            }
+
+            String question = interpolate("Update '{}' and replace its saved contents with '{}'?", key, fileToRead);
+
+            if (!confirm(question)) {
                 UserNotification.notify("Update cancelled, nothing was changed");
 
                 return ExitCode.OK;

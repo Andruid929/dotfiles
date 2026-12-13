@@ -1,0 +1,166 @@
+package io.druidlabs.dotfiles.sync.operation;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Optional;
+
+import io.druidlabs.dotfiles.backup.BackupStore;
+import io.druidlabs.dotfiles.backup.UndoRecord;
+import io.druidlabs.dotfiles.persistence.SyncSnapshotIO;
+import io.druidlabs.dotfiles.sync.SyncProvider;
+import io.druidlabs.dotfiles.sync.state.SyncSnapshot;
+import io.druidlabs.dotfiles.util.ExceptionUtil;
+
+/**
+ * The {@code .sync} and backup handling push and pull share: reading the record of the last sync, writing a new one,
+ * recording that both sides already match, and deleting a backup nothing refers to any more.
+ * <p>
+ * It only reads and writes; the operations decide what a failure means and word the message, so the I/O methods throw
+ * {@link IOException} as it is.
+ */
+final class SyncRecorder {
+
+    private static final Logger logger = LoggerFactory.getLogger(SyncRecorder.class);
+
+    /**
+     * The {@code .sync} file.
+     */
+    private final Path snapshotPath;
+
+    /**
+     * Reads and writes {@link #snapshotPath}.
+     */
+    private final SyncSnapshotIO snapshotIO;
+
+    /**
+     * Where the backups named by undo records are kept.
+     */
+    private final BackupStore backupStore;
+
+    /**
+     * @param snapshotPath the {@code .sync} file. It doesn't need to exist.
+     * @param backupStore  where the backups named by undo records are kept.
+     */
+    SyncRecorder(@NotNull Path snapshotPath, @NotNull BackupStore backupStore) {
+        this.snapshotPath = snapshotPath;
+        this.backupStore = backupStore;
+
+        this.snapshotIO = new SyncSnapshotIO();
+    }
+
+    /**
+     * Reads the record of the last sync, if it's usable for this provider. One taken with another provider counts as
+     * none, silently, since switching providers is normal. One that can't be read, damaged or not, also counts as none,
+     * and adds a warning saying this operation is treated as a first sync. With no snapshot the result is at worst a
+     * conflict, never a silent overwrite.
+     *
+     * @param provider  the provider this operation syncs with.
+     * @param operation the operation, as in "this push is treated as a first sync".
+     * @param warnings  where to add the warning, if there is one.
+     * @return the snapshot, or {@code null} if there's none, it's for another provider or it couldn't be read.
+     */
+    @Nullable SyncSnapshot readUsableSnapshot(@NotNull SyncProvider provider, @NotNull String operation,
+                                              @NotNull List<String> warnings) {
+        Optional<SyncSnapshot> savedSnapshot;
+
+        try {
+            savedSnapshot = snapshotIO.readSnapshot(snapshotPath);
+
+        } catch (IOException e) {
+            String firstSync = "so this " + operation + " is treated as a first sync";
+
+            String warning;
+
+            if (e instanceof JsonProcessingException) {
+                warning = "Couldn't read the sync record because it is damaged, " + firstSync;
+
+            } else {
+                warning = ExceptionUtil.describeIOFailure(e,
+                        "Couldn't read the sync record because {}, " + firstSync,
+                        "Couldn't read the sync record, " + firstSync);
+            }
+
+            warnings.add(warning);
+
+            return null;
+        }
+
+        return savedSnapshot
+                .filter(snapshot -> provider.getId().equals(snapshot.providerId()))
+                .orElse(null);
+    }
+
+    /**
+     * Writes {@code .sync}, replacing it whole.
+     *
+     * @param snapshot the new record.
+     * @throws IOException if it can't be written. The old {@code .sync} is left as it was.
+     */
+    void save(@NotNull SyncSnapshot snapshot) throws IOException {
+        snapshotIO.saveSnapshot(snapshotPath, snapshot);
+    }
+
+    /**
+     * Records that both sides already hold the same dotfiles: writes {@code .sync} with their hash and no undo record,
+     * since the old one described a change from a state that's no longer the snapshot, then deletes the backup the old
+     * record named, which nothing refers to any more. The backup is deleted only after {@code .sync} is saved, so a
+     * failure leaves the old record pointing at a backup that still exists.
+     *
+     * @param provider    the provider both sides were compared on.
+     * @param hash        the hash both sides share.
+     * @param oldSnapshot the usable snapshot being replaced, or {@code null} if there was none. Backups named by
+     *                    another provider's record or a damaged one are left alone, since nothing is known about
+     *                    them.
+     * @throws IOException if {@code .sync} can't be written. Nothing is deleted then.
+     */
+    void recordMatch(@NotNull SyncProvider provider, @NotNull String hash, @Nullable SyncSnapshot oldSnapshot)
+            throws IOException {
+        save(new SyncSnapshot(provider.getId(), hash, null));
+
+        String oldBackupHash = backupHashOf(oldSnapshot);
+
+        if (oldBackupHash != null) {
+            deleteBackupQuietly(oldBackupHash);
+        }
+    }
+
+    /**
+     * Deletes a backup that nothing refers to any more. A failure is only logged: the file is a leftover, and nothing
+     * the user needs depends on it.
+     *
+     * @param hash the backup's hash.
+     */
+    void deleteBackupQuietly(@NotNull String hash) {
+        try {
+            backupStore.delete(hash);
+
+        } catch (IOException e) {
+            logger.error("Failed to delete the backup {}", hash, e);
+        }
+    }
+
+    /**
+     * Gets the backup a snapshot's undo record names.
+     *
+     * @param snapshot the snapshot, or {@code null} if there's no usable one.
+     * @return the backup's hash, or {@code null} if there's no snapshot, it has no undo record, or the record names no
+     * backup (a first push).
+     */
+    static @Nullable String backupHashOf(@Nullable SyncSnapshot snapshot) {
+        if (snapshot == null) {
+            return null;
+        }
+
+        UndoRecord undo = snapshot.undo();
+
+        return (undo == null) ? null : undo.backupHash();
+    }
+}

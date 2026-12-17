@@ -21,8 +21,8 @@ import io.druidlabs.dotfiles.sync.gdrive.files.DriveSearchQuery;
 
 /**
  * The requests made for the save file on Google Drive: finding the app's folder and the save file in it,
- * downloading it, and uploading it, creating the folder or the file when they're missing. Every failed request goes
- * through {@link DriveErrors#requestFailure(IOException, String)}.
+ * downloading it, uploading it, creating the folder or the file when they're missing, and moving it to the bin.
+ * Every failed request goes through {@link DriveErrors#requestFailure(IOException, String)}.
  * <p>
  * It sends requests and checks that what Drive answered is complete, such as an upload's checksum matching the bytes
  * sent. Logging in, and deciding what to do with what comes back (retrying a download that doesn't match its
@@ -317,6 +317,41 @@ final class DriveSaveFileClient {
         }
 
         return checksum;
+    }
+
+    /**
+     * Moves the save file to the bin, leaving the folder, so the next upload creates a new file in it. Drive keeps a
+     * binned file for 30 days. It doesn't check whether another machine uploaded since the last fetch; that is up to
+     * the caller.
+     *
+     * @throws SyncException if there is no save file, a request failed, or Drive's answer doesn't say the file is in
+     *                       the bin.
+     */
+    void trashSaveFile() throws SyncException {
+        File dotfilesFolder = findDotfilesFolder();
+
+        File saveFile = (dotfilesFolder == null) ? null : findSaveFile(dotfilesFolder.getId());
+
+        if (saveFile == null) {
+            throw new SyncException("Failed to move the save file on Google Drive to the bin, there is none");
+        }
+
+        File result;
+
+        try {
+            result = driveService.files()
+                    .update(saveFile.getId(), new File().setTrashed(true))
+                    .setFields("trashed")
+                    .execute();
+
+        } catch (IOException e) {
+            throw DriveErrors.requestFailure(e, "move the save file on Google Drive to the bin");
+        }
+
+        if (!Boolean.TRUE.equals(result.getTrashed())) {
+            throw new SyncException("Failed to move the save file on Google Drive to the bin, "
+                    + "Google Drive didn't confirm it. Try again");
+        }
     }
 
     /**

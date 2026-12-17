@@ -116,6 +116,19 @@ public interface RemoteStore {
     @NotNull String upload(@NotNull String content) throws SyncException;
 
     /**
+     * Moves the remote save file to the provider's bin, where it can still be restored by hand for as long as the
+     * provider keeps binned files. Only the file goes, never a folder it lives in, so the next {@link #upload(String)}
+     * creates a new file. Meant for undoing a first push, which replaced nothing, so it has no backup to put back.
+     * <p>
+     * It doesn't check whether another machine uploaded since the last fetch; that is up to the caller.
+     *
+     * @throws SyncAuthenticationException if there is no stored credential, or it has expired or been revoked.
+     * @throws SyncException               if there is no remote save file, the remote could not be reached, or it
+     *                                     rejected the request.
+     */
+    void trash() throws SyncException;
+
+    /**
      * Authenticates with the remote and stores the resulting credential locally.
      * This is the only method allowed to open a browser or otherwise involve the user.
      *

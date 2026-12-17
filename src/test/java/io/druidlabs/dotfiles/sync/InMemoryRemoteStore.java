@@ -19,11 +19,12 @@ import io.druidlabs.dotfiles.sync.gdrive.files.DriveFileUtil;
  * the next fetch returns, a failed request changes nothing, and tags are the MD5 of the content in lower-case hex, as
  * Google Drive gives them, so a tag passed by mistake where a hash belongs is refused the same way.
  * <p>
- * Only {@link #fetch()}, {@link #upload(String)} and {@link #getSyncProvider()} work. Everything about credentials
- * throws {@link UnsupportedOperationException}, since syncing must never call it, and a call is then a test failure.
+ * Only {@link #fetch()}, {@link #upload(String)}, {@link #trash()} and {@link #getSyncProvider()} work. Everything
+ * about credentials throws {@link UnsupportedOperationException}, since syncing must never call it, and a call is then
+ * a test failure.
  * A store that isn't logged in is a {@code fetch()} or {@code upload()} failing with a
- * {@link io.druidlabs.dotfiles.sync.exceptions.SyncAuthenticationException}, set with {@link #failFetchWith} or
- * {@link #failUploadWith}.
+ * {@link io.druidlabs.dotfiles.sync.exceptions.SyncAuthenticationException}, set with {@link #failFetchWith},
+ * {@link #failUploadWith} or {@link #failTrashWith}.
  */
 public final class InMemoryRemoteStore implements RemoteStore {
 
@@ -33,11 +34,15 @@ public final class InMemoryRemoteStore implements RemoteStore {
 
     private final List<String> uploads = new ArrayList<>();
 
+    private final List<String> trashed = new ArrayList<>();
+
     private int fetchCount;
 
     private @Nullable SyncException fetchFailure;
 
     private @Nullable SyncException uploadFailure;
+
+    private @Nullable SyncException trashFailure;
 
     /**
      * Creates a store with no remote save file, as on a new remote, or after the file or its folder was binned.
@@ -75,6 +80,15 @@ public final class InMemoryRemoteStore implements RemoteStore {
     }
 
     /**
+     * Makes every {@link #trash()} throw until it's cleared, without changing anything.
+     *
+     * @param failure the exception to throw, or {@code null} to make moving to the bin work again.
+     */
+    public void failTrashWith(@Nullable SyncException failure) {
+        this.trashFailure = failure;
+    }
+
+    /**
      * @return the remote save file's contents, or {@code null} if there is none.
      */
     public @Nullable String getContent() {
@@ -93,6 +107,14 @@ public final class InMemoryRemoteStore implements RemoteStore {
      */
     public @NotNull @Unmodifiable List<String> getUploads() {
         return List.copyOf(uploads);
+    }
+
+    /**
+     * @return the contents of every save file moved to the bin, oldest first. Failed calls and
+     * {@link #setRemote setRemote(null)} aren't in it.
+     */
+    public @NotNull @Unmodifiable List<String> getTrashed() {
+        return List.copyOf(trashed);
     }
 
     /**
@@ -138,6 +160,20 @@ public final class InMemoryRemoteStore implements RemoteStore {
         uploads.add(content);
 
         return tag;
+    }
+
+    @Override
+    public void trash() throws SyncException {
+        if (trashFailure != null) {
+            throw trashFailure;
+        }
+
+        if (content == null) {
+            throw new SyncException("Failed to move the save file to the bin, there is none");
+        }
+
+        trashed.add(content);
+        setRemote(null);
     }
 
     @Override

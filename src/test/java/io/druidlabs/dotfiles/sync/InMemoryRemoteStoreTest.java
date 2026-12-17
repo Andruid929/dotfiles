@@ -105,6 +105,43 @@ class InMemoryRemoteStoreTest {
     }
 
     @Test
+    void trash_shouldRemoveTheRemoteFileAndRecordIt() throws SyncException {
+        store.upload(SAVE_FILE);
+
+        store.trash();
+
+        assertTrue(store.fetch().isEmpty());
+        assertNull(store.getTag());
+        assertEquals(List.of(SAVE_FILE), store.getTrashed());
+    }
+
+    @Test
+    void trash_withNoRemoteFile_shouldThrow() {
+        //Like Drive, where there's no file to move to the bin
+        assertThrows(SyncException.class, store::trash);
+        assertEquals(List.of(), store.getTrashed());
+    }
+
+    @Test
+    void failedTrash_shouldLeaveEverythingAsItWas() throws SyncException {
+        store.setRemote(SAVE_FILE);
+        String tagBefore = store.getTag();
+
+        SyncException offline = new SyncException("Failed to move the save file to the bin because you are offline");
+        store.failTrashWith(offline);
+
+        assertSame(offline, assertThrows(SyncException.class, store::trash));
+        assertEquals(SAVE_FILE, store.getContent());
+        assertEquals(tagBefore, store.getTag());
+        assertEquals(List.of(), store.getTrashed());
+
+        store.failTrashWith(null);
+        store.trash();
+
+        assertNull(store.getContent());
+    }
+
+    @Test
     void getUploads_shouldBeUnmodifiable() throws SyncException {
         store.upload(SAVE_FILE);
 

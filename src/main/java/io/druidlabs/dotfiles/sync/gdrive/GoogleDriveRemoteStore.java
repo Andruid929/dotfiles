@@ -343,6 +343,13 @@ public final class GoogleDriveRemoteStore implements RemoteStore {
     }
 
     @Override
+    public void trash() throws SyncException {
+        DriveSaveFileClient client = new DriveSaveFileClient(getDriveService());
+
+        client.trashSaveFile();
+    }
+
+    @Override
     public void login() throws SyncException {
         try {
 

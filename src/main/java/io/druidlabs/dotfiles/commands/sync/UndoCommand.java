@@ -44,8 +44,9 @@ import picocli.CommandLine.ExitCode;
  * would have then. Only the last push or pull can be undone, once.
  * <p>
  * There's no {@code --force}: when the side changed since, undoing would overwrite changes no backup holds, so it's
- * refused with what differs and where the backup is kept, changes nothing and exits {@code USAGE}. It never prompts.
- * Nothing to undo exits {@code OK}. Failures are reported by {@link #reportSyncFailure}.
+ * refused with what differs (left out when the save file is gone, since then everything would) and where the
+ * backup is kept, changes nothing and exits {@code USAGE}. It never prompts. Nothing to undo exits {@code OK}.
+ * Failures are reported by {@link #reportSyncFailure}.
  * <p>
  * Undoing a pull writes the save file itself, so saving is turned off before it runs; otherwise
  * {@link Worker#dismiss()} would write the dotfiles loaded at startup back over the ones put back.
@@ -104,7 +105,8 @@ public final class UndoCommand extends SyncCommand {
 
             SyncDifferences differences = preparedUndo.getDifferences();
 
-            if (differences != null) {
+            //A removed save file would list every dotfile in the backup, which says no more than the reason does
+            if (differences != null && preparedUndo.getUndoState() != UndoState.REMOTE_MISSING) {
                 describeDifferences(differences, side, false).forEach(UserNotification::notifyFailure);
             }
 

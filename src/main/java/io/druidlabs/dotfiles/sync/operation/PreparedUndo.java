@@ -8,6 +8,7 @@ import java.util.Set;
 
 import io.druidlabs.dotfiles.Dotfile;
 import io.druidlabs.dotfiles.backup.UndoRecord;
+import io.druidlabs.dotfiles.sync.RemoteStore;
 import io.druidlabs.dotfiles.sync.state.SyncDifferences;
 import io.druidlabs.dotfiles.sync.state.SyncSnapshot;
 
@@ -45,19 +46,27 @@ public final class PreparedUndo {
     private final @Nullable SyncDifferences differences;
 
     /**
+     * The store the push being undone went to, or {@code null} when undoing a pull, which needs none.
+     */
+    private final @Nullable RemoteStore remoteStore;
+
+    /**
      * @param undoState      whether the last push or pull can be undone.
      * @param snapshot       the record of the last sync, or {@code null} if there's none.
      * @param backupText     the backup's text, or {@code null} if it wasn't read.
      * @param backupDotfiles the dotfiles in it, or {@code null} if it wasn't read. Copied.
      * @param differences    how the side undo would change compares with the backup, or {@code null}.
+     * @param remoteStore    the store the push went to, or {@code null} when undoing a pull.
      */
     PreparedUndo(@NotNull UndoState undoState, @Nullable SyncSnapshot snapshot, @Nullable String backupText,
-                 @Nullable Set<Dotfile> backupDotfiles, @Nullable SyncDifferences differences) {
+                 @Nullable Set<Dotfile> backupDotfiles, @Nullable SyncDifferences differences,
+                 @Nullable RemoteStore remoteStore) {
         this.undoState = undoState;
         this.snapshot = snapshot;
         this.backupText = backupText;
         this.backupDotfiles = (backupDotfiles == null) ? null : Set.copyOf(backupDotfiles);
         this.differences = differences;
+        this.remoteStore = remoteStore;
     }
 
     /**
@@ -99,6 +108,14 @@ public final class PreparedUndo {
      */
     @Nullable SyncSnapshot getSnapshot() {
         return snapshot;
+    }
+
+    /**
+     * @return the store the push being undone went to, already checked to be the configured provider's, or
+     * {@code null} when undoing a pull.
+     */
+    @Nullable RemoteStore getRemoteStore() {
+        return remoteStore;
     }
 
     /**

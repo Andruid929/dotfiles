@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 
@@ -15,8 +16,10 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
@@ -30,13 +33,16 @@ import io.druidlabs.dotfiles.backup.BackupStore;
 import io.druidlabs.dotfiles.backup.SyncOperation;
 import io.druidlabs.dotfiles.backup.UndoRecord;
 import io.druidlabs.dotfiles.persistence.JsonPersistence;
+import io.druidlabs.dotfiles.persistence.Persistence;
 import io.druidlabs.dotfiles.persistence.SyncSnapshotIO;
 import io.druidlabs.dotfiles.sync.InMemoryRemoteStore;
 import io.druidlabs.dotfiles.sync.exceptions.MissingSyncProviderException;
 import io.druidlabs.dotfiles.sync.exceptions.RemoteUnreadableException;
 import io.druidlabs.dotfiles.sync.exceptions.SyncException;
+import io.druidlabs.dotfiles.sync.exceptions.SyncRecordNotSavedException;
 import io.druidlabs.dotfiles.sync.state.SyncDifferences;
 import io.druidlabs.dotfiles.sync.state.SyncSnapshot;
+import io.druidlabs.dotfiles.sync.state.SyncState;
 import io.druidlabs.dotfiles.transformer.HashHandler;
 import io.druidlabs.dotfiles.transformer.JsonHandler;
 
@@ -44,7 +50,9 @@ import io.druidlabs.dotfiles.transformer.JsonHandler;
  * Checks undo against {@link InMemoryRemoteStore} and a temporary app folder holding {@code .files}, {@code .sync} and
  * {@code backups/}. Each starting point is made by the real {@link PushOperation} and {@link PullOperation}, so the
  * undo records are the ones they really write. Preparing: every state, from what's on disk and on the remote, that a
- * pull's undo never asks for the store, and that preparing never writes anything.
+ * pull's undo never asks for the store, and that preparing never writes anything. Executing: that a push or pull then
+ * an undo leaves both sides and {@code .sync} as they were before it, so the next push or pull compares the same way,
+ * and that a step failing partway can be finished by undoing again.
  */
 class UndoOperationTest {
 
@@ -241,6 +249,44 @@ class UndoOperationTest {
         assertEquals(before.remote(), after.remote(), "The remote changed");
         assertEquals(before.uploads(), after.uploads(), "Something was uploaded");
         assertEquals(before.trashed(), after.trashed(), "Something was moved to the bin");
+    }
+
+    /**
+     * Takes away write permission on a folder for the length of a test, so writing or deleting a file in it fails.
+     *
+     * @return whether it worked; tests skip when it didn't, as on Windows or when running as root.
+     */
+    private static boolean lockFolder(Path folder) throws IOException {
+        if (!FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
+            return false;
+        }
+
+        Files.setPosixFilePermissions(folder, PosixFilePermissions.fromString("r-x------"));
+
+        return !Files.isWritable(folder);
+    }
+
+    private static void unlockFolder(Path folder) throws IOException {
+        Files.setPosixFilePermissions(folder, PosixFilePermissions.fromString("rwx------"));
+    }
+
+    /**
+     * @return how a push of the given dotfiles would compare right now, without pushing.
+     */
+    private SyncState pushWouldSee(Set<Dotfile> local) throws Exception {
+        return new PushOperation(store, new BackupStore(backupDir), syncFile, CLOCK).prepare(local).getSyncState();
+    }
+
+    /**
+     * @return how a pull onto the given dotfiles would compare right now, without pulling.
+     */
+    private SyncState pullWouldSee(Set<Dotfile> local) throws Exception {
+        return new PullOperation(store, new JsonPersistence(filesPath), new BackupStore(backupDir), syncFile, CLOCK)
+                .prepare(local).getSyncState();
+    }
+
+    private UndoResult undoNow(Set<Dotfile> local) throws Exception {
+        return undo.execute(undo.prepare(local));
     }
 
     // Prepare: nothing to undo
@@ -572,5 +618,343 @@ class UndoOperationTest {
 
         assertEquals(hashOf(dotfiles()), record.backupHash());
         assertTrue(Files.exists(backupDir.resolve(record.backupHash() + ".json")));
+    }
+
+    // Execute: a push or pull, then an undo, leaves everything as it was before it
+
+    @Test
+    void execute_afterAPlainPush_shouldPutTheRemoteBackAsItWas() throws Exception {
+        push(dotfiles());
+        String remoteBefore = store.getContent();
+        push(changed());
+        byte[] filesBefore = bytesOf(filesPath);
+
+        assertEquals(UndoResult.RESTORED_REMOTE, undoNow(changed()));
+
+        assertEquals(remoteBefore, store.getContent());
+        assertEquals(hashOf(dotfiles()), readSync().hash());
+        assertNull(readSync().undo());
+        assertEquals(List.of(), backups());
+        assertArrayEquals(filesBefore, bytesOf(filesPath), "Undoing a push shouldn't touch this machine");
+
+        assertEquals(SyncState.LOCAL_CHANGED, pushWouldSee(changed()));
+        assertEquals(UndoState.NOTHING_TO_UNDO, undo.prepare(changed()).getUndoState(), "Only one level of undo");
+    }
+
+    @Test
+    void execute_afterAPlainPull_shouldPutThisMachinesDotfilesBack() throws Exception {
+        Set<Dotfile> local = afterPull();
+        int uploadsBefore = store.getUploads().size();
+        String remoteBefore = store.getContent();
+
+        assertEquals(UndoResult.RESTORED_LOCAL, undoNow(local));
+
+        assertEquals(dotfiles(), readFiles());
+        assertEquals(hashOf(dotfiles()), readSync().hash());
+        assertNull(readSync().undo());
+        assertEquals(List.of(), backups());
+        assertEquals(remoteBefore, store.getContent(), "Undoing a pull shouldn't touch the remote");
+        assertEquals(uploadsBefore, store.getUploads().size());
+
+        assertEquals(SyncState.REMOTE_CHANGED, pullWouldSee(readFiles()));
+        assertEquals(UndoState.NOTHING_TO_UNDO, undo.prepare(readFiles()).getUndoState());
+    }
+
+    @Test
+    void execute_afterAForcedConflictingPush_shouldBeAConflictAgain() throws Exception {
+        //Another machine pushed after this one's last sync, and this machine pushed over it with --force
+        push(dotfiles());
+        Set<Dotfile> otherMachines = Set.of(bashrc(), gitconfig());
+        store.setRemote(canonical(otherMachines));
+        push(changed());
+
+        assertEquals(UndoResult.RESTORED_REMOTE, undoNow(changed()));
+
+        assertEquals(canonical(otherMachines), store.getContent());
+        assertEquals(SyncState.BOTH_CHANGED, pushWouldSee(changed()));
+    }
+
+    @Test
+    void execute_afterAForcedConflictingPull_shouldBeAConflictAgain() throws Exception {
+        //This machine saved netrc after its last sync, and pulled another machine's changes over it with --force
+        push(dotfiles());
+        store.setRemote(canonical(changed()));
+        Set<Dotfile> local = pull(Set.of(bashrc(), netrc()));
+
+        assertEquals(UndoResult.RESTORED_LOCAL, undoNow(local));
+
+        assertEquals(Set.of(bashrc(), netrc()), readFiles());
+        assertEquals(SyncState.BOTH_CHANGED, pullWouldSee(readFiles()));
+    }
+
+    @Test
+    void execute_afterAForcedFirstPushOverAnotherMachinesFile_shouldLeaveNoSyncRecord() throws Exception {
+        //No .sync before, so there's nothing to return it to
+        store.setRemote(canonical(changed()));
+        push(dotfiles());
+
+        assertEquals(UndoResult.RESTORED_REMOTE, undoNow(dotfiles()));
+
+        assertEquals(canonical(changed()), store.getContent());
+        assertFalse(Files.exists(syncFile));
+        assertEquals(List.of(), backups());
+        assertEquals(SyncState.FIRST_SYNC, pushWouldSee(dotfiles()));
+    }
+
+    @Test
+    void execute_leavingNoSyncRecord_shouldAlsoDeleteALeftoverTemporaryFile() throws Exception {
+        //A crash while .sync was being saved once left its temporary file, a full copy of a sync record
+        Set<Dotfile> local = afterFirstPush();
+        Path leftover = appFolder.resolve(".sync.tmp");
+        Files.copy(syncFile, leftover);
+
+        assertEquals(UndoResult.TRASHED_REMOTE, undoNow(local));
+
+        assertFalse(Files.exists(syncFile));
+        assertFalse(Files.exists(leftover));
+    }
+
+    @Test
+    void execute_afterAFreshMachinesPull_shouldLeaveItEmptyAgain() throws Exception {
+        store.setRemote(canonical(dotfiles()));
+        Set<Dotfile> local = pull(Set.of());
+
+        assertEquals(UndoResult.RESTORED_LOCAL, undoNow(local));
+
+        assertEquals(Set.of(), readFiles());
+        assertFalse(Files.exists(syncFile));
+        assertEquals(List.of(), backups());
+        assertEquals(SyncState.FIRST_SYNC, pullWouldSee(Set.of()));
+    }
+
+    @Test
+    void execute_afterAFirstPush_shouldMoveItsFileToTheBin() throws Exception {
+        Set<Dotfile> local = afterFirstPush();
+
+        assertEquals(UndoResult.TRASHED_REMOTE, undoNow(local));
+
+        assertNull(store.getContent());
+        assertEquals(List.of(canonical(dotfiles())), store.getTrashed());
+        assertFalse(Files.exists(syncFile));
+        assertEquals(SyncState.NO_REMOTE, pushWouldSee(local));
+    }
+
+    @Test
+    void execute_whenAlreadyUndone_shouldOnlyFinishRecordingIt() throws Exception {
+        Set<Dotfile> local = afterPush();
+        store.upload(canonical(dotfiles()));
+        int uploadsBefore = store.getUploads().size();
+
+        assertEquals(UndoResult.FINISHED, undoNow(local));
+
+        assertEquals(uploadsBefore, store.getUploads().size(), "Nothing needed uploading");
+        assertEquals(hashOf(dotfiles()), readSync().hash());
+        assertNull(readSync().undo());
+        assertEquals(List.of(), backups());
+    }
+
+    // Execute: writing nothing
+
+    @Test
+    void execute_withNothingToUndo_shouldWriteNothing() throws Exception {
+        store.setRemote(canonical(dotfiles()));
+        push(dotfiles());
+        Everything before = everything();
+
+        assertEquals(UndoResult.NOTHING_TO_UNDO, undoNow(dotfiles()));
+        assertUnchanged(before, everything());
+    }
+
+    @Test
+    void execute_whenRefused_shouldWriteNothingAndKeepTheBackup() throws Exception {
+        //Executing a refusal anyway must not overwrite what changed
+        Set<Dotfile> local = afterPush();
+        store.setRemote(canonical(Set.of(netrc())));
+        Everything before = everything();
+
+        PreparedUndo prepared = undo.prepare(local);
+
+        assertEquals(UndoState.REMOTE_CHANGED, prepared.getUndoState());
+        assertEquals(UndoResult.REFUSED, undo.execute(prepared));
+        assertUnchanged(before, everything());
+        assertEquals(List.of(hashOf(dotfiles()) + ".json"), backups());
+    }
+
+    @Test
+    void execute_withNull_shouldThrowIllegalArgument() {
+        assertThrows(IllegalArgumentException.class, () -> undo.execute(null));
+    }
+
+    // Execute: failing before anything changed
+
+    @Test
+    void execute_whenTheSaveFileCantBeWritten_shouldChangeNothing() throws Exception {
+        Set<Dotfile> local = afterPull();
+        PreparedUndo prepared = undo.prepare(local);
+        Everything before = everything();
+
+        assumeTrue(lockFolder(appFolder));
+
+        try {
+            SyncException e = assertThrows(SyncException.class, () -> undo.execute(prepared));
+
+            assertEquals("Couldn't put back the dotfiles this machine had before the pull because access has been "
+                    + "denied, so nothing was undone", e.getMessage());
+        } finally {
+            unlockFolder(appFolder);
+        }
+
+        assertUnchanged(before, everything());
+    }
+
+    @Test
+    void execute_whenTheUploadFails_shouldChangeNothing() throws Exception {
+        Set<Dotfile> local = afterPush();
+        PreparedUndo prepared = undo.prepare(local);
+        SyncException offline = new SyncException("Failed to upload dotfiles to Google Drive because you are offline");
+        store.failUploadWith(offline);
+        Everything before = everything();
+
+        assertSame(offline, assertThrows(SyncException.class, () -> undo.execute(prepared)));
+        assertUnchanged(before, everything());
+    }
+
+    @Test
+    void execute_whenMovingToTheBinFails_shouldChangeNothing() throws Exception {
+        Set<Dotfile> local = afterFirstPush();
+        PreparedUndo prepared = undo.prepare(local);
+        SyncException offline = new SyncException("Failed to move the save file to the bin because you are offline");
+        store.failTrashWith(offline);
+        Everything before = everything();
+
+        assertSame(offline, assertThrows(SyncException.class, () -> undo.execute(prepared)));
+        assertUnchanged(before, everything());
+    }
+
+    // Execute: cut short after putting the backup back, then finished by undoing again
+
+    @Test
+    void execute_whenSyncRecordFailsAfterAPullsUndo_shouldBeFinishedByUndoingAgain() throws Exception {
+        Set<Dotfile> local = afterPull();
+        JsonPersistence files = new JsonPersistence(filesPath);
+
+        boolean canLock = lockFolder(appFolder);
+        unlockFolder(appFolder);
+        assumeTrue(canLock, "Can't make a folder read-only here");
+
+        //Saves .files, then locks the folder so .sync can't be written next
+        Persistence thenLock = new Persistence() {
+            @Override
+            public Set<Dotfile> load() throws IOException {
+                return files.load();
+            }
+
+            @Override
+            public void save(Set<Dotfile> setOfDotfiles) throws IOException {
+                files.save(setOfDotfiles);
+
+                lockFolder(appFolder);
+            }
+        };
+
+        UndoOperation lockingUndo = new UndoOperation(() -> store, thenLock, new BackupStore(backupDir), syncFile);
+        PreparedUndo prepared = lockingUndo.prepare(local);
+
+        try {
+            SyncRecordNotSavedException e = assertThrows(SyncRecordNotSavedException.class,
+                    () -> lockingUndo.execute(prepared));
+
+
+            assertEquals("The dotfiles this machine had before the pull were put back, but the sync record couldn't "
+                    + "be saved because access has been denied. Run undo again to finish", e.getMessage());
+        } finally {
+            unlockFolder(appFolder);
+        }
+
+        assertEquals(dotfiles(), readFiles());
+        assertEquals(SyncOperation.PULL, readSync().undo().operation(), "The old record should still be there");
+        assertEquals(List.of(hashOf(dotfiles()) + ".json"), backups(), "The backup should be kept");
+
+        assertEquals(UndoState.ALREADY_UNDONE, undo.prepare(readFiles()).getUndoState());
+        assertEquals(UndoResult.FINISHED, undoNow(readFiles()));
+
+        assertEquals(hashOf(dotfiles()), readSync().hash());
+        assertNull(readSync().undo());
+        assertEquals(List.of(), backups());
+    }
+
+    @Test
+    void execute_whenSyncRecordFailsAfterAPushsUndo_shouldBeFinishedByUndoingAgain() throws Exception {
+        Set<Dotfile> local = afterPush();
+        PreparedUndo prepared = undo.prepare(local);
+
+        assumeTrue(lockFolder(appFolder));
+
+        try {
+            SyncRecordNotSavedException e = assertThrows(SyncRecordNotSavedException.class,
+                    () -> undo.execute(prepared));
+
+            assertEquals("The save file the remote had before the push was put back, but the sync record couldn't be "
+                    + "saved because access has been denied. Run undo again to finish", e.getMessage());
+        } finally {
+            unlockFolder(appFolder);
+        }
+
+        assertEquals(canonical(dotfiles()), store.getContent());
+        assertEquals(SyncOperation.PUSH, readSync().undo().operation());
+        assertEquals(List.of(hashOf(dotfiles()) + ".json"), backups());
+
+        assertEquals(UndoResult.FINISHED, undoNow(local));
+
+        assertEquals(hashOf(dotfiles()), readSync().hash());
+        assertEquals(List.of(), backups());
+        assertEquals(SyncState.LOCAL_CHANGED, pushWouldSee(local));
+    }
+
+    @Test
+    void execute_whenSyncRecordCantBeDeletedAfterAFirstPushsUndo_shouldBeFinishedByUndoingAgain() throws Exception {
+        Set<Dotfile> local = afterFirstPush();
+        PreparedUndo prepared = undo.prepare(local);
+
+        assumeTrue(lockFolder(appFolder));
+
+        try {
+            SyncRecordNotSavedException e = assertThrows(SyncRecordNotSavedException.class,
+                    () -> undo.execute(prepared));
+
+            assertEquals("The save file the push created was moved to the bin, but the sync record couldn't be saved "
+                    + "because access has been denied. Run undo again to finish", e.getMessage());
+        } finally {
+            unlockFolder(appFolder);
+        }
+
+        assertNull(store.getContent());
+        assertTrue(Files.exists(syncFile));
+
+        assertEquals(UndoResult.FINISHED, undoNow(local));
+
+        assertFalse(Files.exists(syncFile));
+        assertEquals(List.of(canonical(dotfiles())), store.getTrashed(), "Nothing more should be binned");
+    }
+
+    @Test
+    void execute_whenTheBackupCantBeDeleted_shouldStillUndoAndOnlyLeaveIt() throws Exception {
+        //Deleting the backup is only cleanup, once .sync no longer names it
+        Set<Dotfile> local = afterPush();
+        PreparedUndo prepared = undo.prepare(local);
+
+        assumeTrue(lockFolder(backupDir));
+
+        UndoResult result;
+
+        try {
+            result = undo.execute(prepared);
+        } finally {
+            unlockFolder(backupDir);
+        }
+
+        assertEquals(UndoResult.RESTORED_REMOTE, result);
+        assertNull(readSync().undo());
+        assertEquals(List.of(hashOf(dotfiles()) + ".json"), backups());
     }
 }

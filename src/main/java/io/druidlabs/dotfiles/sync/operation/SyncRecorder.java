@@ -8,12 +8,14 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
 
 import io.druidlabs.dotfiles.backup.BackupStore;
 import io.druidlabs.dotfiles.backup.UndoRecord;
+import io.druidlabs.dotfiles.io.IOTasks;
 import io.druidlabs.dotfiles.persistence.SyncSnapshotIO;
 import io.druidlabs.dotfiles.sync.SyncProvider;
 import io.druidlabs.dotfiles.sync.state.SyncSnapshot;
@@ -126,6 +128,18 @@ final class SyncRecorder {
      */
     void save(@NotNull SyncSnapshot snapshot) throws IOException {
         snapshotIO.saveSnapshot(snapshotPath, snapshot);
+    }
+
+    /**
+     * Deletes {@code .sync}, along with the temporary file a crash while writing it may have left, for an undo that
+     * returns this machine to having no record of a sync. The temporary file goes first, so a failure leaves
+     * {@code .sync} as it was. Missing files aren't an error.
+     *
+     * @throws IOException if either exists but can't be deleted.
+     */
+    void delete() throws IOException {
+        Files.deleteIfExists(IOTasks.tempFileFor(snapshotPath));
+        Files.deleteIfExists(snapshotPath);
     }
 
     /**

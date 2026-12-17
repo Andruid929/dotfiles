@@ -9,11 +9,13 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 
 import io.druidlabs.dotfiles.Dotfile;
 import io.druidlabs.dotfiles.backup.BackupStore;
+import io.druidlabs.dotfiles.backup.SyncOperation;
 import io.druidlabs.dotfiles.backup.UndoRecord;
 import io.druidlabs.dotfiles.constants.FilePaths;
 import io.druidlabs.dotfiles.exceptions.BackupDamagedException;
@@ -26,6 +28,7 @@ import io.druidlabs.dotfiles.sync.SyncWorker;
 import io.druidlabs.dotfiles.sync.exceptions.MissingSyncProviderException;
 import io.druidlabs.dotfiles.sync.exceptions.RemoteUnreadableException;
 import io.druidlabs.dotfiles.sync.exceptions.SyncException;
+import io.druidlabs.dotfiles.sync.exceptions.SyncRecordNotSavedException;
 import io.druidlabs.dotfiles.sync.state.SyncDifferences;
 import io.druidlabs.dotfiles.sync.state.SyncSnapshot;
 import io.druidlabs.dotfiles.transformer.HashHandler;
@@ -136,13 +139,192 @@ public final class UndoOperation {
         UndoRecord undo = (snapshot == null) ? null : snapshot.undo();
 
         if (undo == null) {
-            return new PreparedUndo(UndoState.NOTHING_TO_UNDO, snapshot, null, null, null);
+            return new PreparedUndo(UndoState.NOTHING_TO_UNDO, snapshot, null, null, null, null);
         }
 
         return switch (undo.operation()) {
             case PULL -> preparePullUndo(snapshot, undo, localDotfiles);
             case PUSH -> preparePushUndo(snapshot, undo);
         };
+    }
+
+    /**
+     * Carries out a prepared undo, according to its state:
+     * <ul>
+     *     <li>{@code READY}: puts the backup back (saved here for a pull, uploaded as it is for a push, or for a first
+     *     push, the remote save file moved to the bin), returns {@code .sync} to what it was before the push or pull,
+     *     then deletes the backup.</li>
+     *     <li>{@code ALREADY_UNDONE}: what undo puts back is already there, so only {@code .sync} is returned and the
+     *     backup deleted.</li>
+     *     <li>{@code NOTHING_TO_UNDO} and every refusal: nothing is written, and the backup is kept.</li>
+     * </ul>
+     * {@code .sync} goes back to the hash it held before the push or pull, with no undo record, so the next push or
+     * pull compares the same way as before it; if there was no {@code .sync} before, it's deleted. Only one push or
+     * pull can be undone: the one before it left no backup behind.
+     * <p>
+     * The writes are ordered so a failure at any point can be finished by undoing again: {@code .sync} is written only
+     * after the backup is back, and the backup is deleted only once the {@code .sync} on disk no longer names it. If
+     * {@code .sync} can't be written, the old one still names the backup, and the next {@code prepare} sees that what
+     * it would put back is already there ({@link UndoState#ALREADY_UNDONE}).
+     * <p>
+     * The remote isn't fetched again, so a push from another machine between {@code prepare}'s fetch and the upload is
+     * overwritten and in no backup, as with a push.
+     * <p>
+     * Undoing a pull writes the save file itself, through the {@link Persistence} it was given, so the command must
+     * stop {@code Worker} saving its own copy when it exits ({@code Worker.disableSaving()}) before executing, as for a
+     * pull.
+     *
+     * @param preparedUndo what {@link #prepare} found.
+     * @return what was done.
+     * @throws IllegalArgumentException    if {@code preparedUndo} is {@code null}.
+     * @throws SyncRecordNotSavedException if {@code .sync} can't be written or deleted after the backup was put back.
+     *                                     The backup is kept, and undoing again finishes it.
+     * @throws SyncException               if the backup can't be put back: the save file can't be written, or the
+     *                                     store's upload or move to the bin failed. Nothing has changed.
+     */
+    public @NotNull UndoResult execute(@NotNull PreparedUndo preparedUndo) throws SyncException {
+        //noinspection ConstantValue
+        if (preparedUndo == null) {
+            throw new IllegalArgumentException("Prepared undo is required");
+        }
+
+        SyncSnapshot snapshot = preparedUndo.getSnapshot();
+
+        UndoRecord undo = preparedUndo.getUndoRecord();
+
+        UndoState undoState = preparedUndo.getUndoState();
+
+        switch (undoState) {
+            case NOTHING_TO_UNDO -> {
+                return UndoResult.NOTHING_TO_UNDO;
+            }
+
+            case LOCAL_CHANGED, REMOTE_CHANGED, REMOTE_MISSING, OTHER_PROVIDER -> {
+                return UndoResult.REFUSED;
+            }
+
+            case READY, ALREADY_UNDONE -> {
+                //Undone below
+            }
+        }
+
+        //Both states come from a snapshot with an undo record
+        if (snapshot == null || undo == null) {
+            throw new IllegalStateException("Only a snapshot with an undo record can be undone");
+        }
+
+        //1. Put back what the push or pull replaced, unless it's already there
+        UndoResult result = (undoState == UndoState.ALREADY_UNDONE)
+                ? UndoResult.FINISHED
+                : putBack(preparedUndo, undo);
+
+        //2. Return .sync to what it was before the push or pull
+        try {
+            String previousSyncHash = undo.previousSyncHash();
+
+            if (previousSyncHash == null) {
+                recorder.delete();
+
+            } else {
+                recorder.save(new SyncSnapshot(snapshot.providerId(), previousSyncHash, null));
+            }
+
+        } catch (IOException e) {
+            throw new SyncRecordNotSavedException(recordNotSavedMessage(e, result, undo.operation()), e);
+        }
+
+        //3. Nothing refers to the backup any more
+        String backupHash = undo.backupHash();
+
+        if (backupHash != null) {
+            recorder.deleteBackupQuietly(backupHash);
+        }
+
+        return result;
+    }
+
+    /**
+     * Puts back what the last push or pull replaced.
+     *
+     * @param preparedUndo what {@link #prepare} found, ready to undo.
+     * @param undo         the push or pull's undo record.
+     * @return what was done.
+     * @throws SyncException if it couldn't be put back. Nothing has changed: the save file is written atomically, and
+     *                       a failed upload or move to the bin changes nothing on the remote.
+     */
+    private @NotNull UndoResult putBack(@NotNull PreparedUndo preparedUndo, @NotNull UndoRecord undo)
+            throws SyncException {
+
+        return switch (undo.operation()) {
+            case PULL -> {
+                Set<Dotfile> backupDotfiles = preparedUndo.getBackupDotfiles();
+
+                if (backupDotfiles == null) {
+                    throw new IllegalStateException("A pull's undo reads its backup");
+                }
+
+                try {
+                    persistence.save(backupDotfiles);
+
+                } catch (IOException e) {
+                    String message = ExceptionUtil.describeIOFailure(e,
+                            "Couldn't put back the dotfiles this machine had before the pull because {}, so nothing "
+                                    + "was undone",
+                            "Couldn't put back the dotfiles this machine had before the pull, so nothing was undone");
+
+                    throw new SyncException(message, e);
+                }
+
+                yield UndoResult.RESTORED_LOCAL;
+            }
+
+            case PUSH -> {
+                RemoteStore remoteStore = preparedUndo.getRemoteStore();
+
+                if (remoteStore == null) {
+                    throw new IllegalStateException("A push's undo gets its store");
+                }
+
+                String backupText = preparedUndo.getBackupText();
+
+                if (backupText == null) {
+                    //A first push replaced nothing, so undoing it takes its file away
+                    remoteStore.trash();
+
+                    yield UndoResult.TRASHED_REMOTE;
+                }
+
+                remoteStore.upload(backupText);
+
+                yield UndoResult.RESTORED_REMOTE;
+            }
+        };
+    }
+
+    /**
+     * Words the failure to write {@code .sync} after the backup was put back, saying what was put back and that
+     * undoing again finishes it.
+     *
+     * @param e         why {@code .sync} couldn't be written.
+     * @param result    what was put back.
+     * @param operation the push or pull being undone.
+     * @return the message to show the user.
+     */
+    private static @NotNull String recordNotSavedMessage(@NotNull IOException e, @NotNull UndoResult result,
+                                                         @NotNull SyncOperation operation) {
+        String done = switch (result) {
+            case RESTORED_LOCAL -> "The dotfiles this machine had before the pull were put back";
+            case RESTORED_REMOTE -> "The save file the remote had before the push was put back";
+            case TRASHED_REMOTE -> "The save file the push created was moved to the bin";
+            case FINISHED, NOTHING_TO_UNDO, REFUSED -> "Undoing the last " + operation.name().toLowerCase(Locale.ROOT)
+                    + " was already done";
+        };
+
+        String notSaved = done + ", but the sync record couldn't be saved";
+
+        return ExceptionUtil.describeIOFailure(e,
+                notSaved + " because {}. Run undo again to finish",
+                notSaved + ". Run undo again to finish");
     }
 
     /**
@@ -183,7 +365,7 @@ public final class UndoOperation {
 
         SyncDifferences differences = SyncDifferences.of(localDotfiles, backup.dotfiles());
 
-        return new PreparedUndo(undoState, snapshot, backup.text(), backup.dotfiles(), differences);
+        return new PreparedUndo(undoState, snapshot, backup.text(), backup.dotfiles(), differences, null);
     }
 
     /**
@@ -206,7 +388,7 @@ public final class UndoOperation {
         SyncProvider syncProvider = remoteStore.getSyncProvider();
 
         if (!syncProvider.getId().equals(snapshot.providerId())) {
-            return new PreparedUndo(UndoState.OTHER_PROVIDER, snapshot, null, null, null);
+            return new PreparedUndo(UndoState.OTHER_PROVIDER, snapshot, null, null, null, null);
         }
 
         String backupHash = undo.backupHash();
@@ -227,7 +409,7 @@ public final class UndoOperation {
             UndoState undoState = (backup == null) ? UndoState.ALREADY_UNDONE : UndoState.REMOTE_MISSING;
 
             return new PreparedUndo(undoState, snapshot, backupText, backupDotfiles,
-                    SyncDifferences.of(Set.of(), undoneDotfiles));
+                    SyncDifferences.of(Set.of(), undoneDotfiles), remoteStore);
         }
 
         FetchResult remote = fetched.get();
@@ -247,7 +429,7 @@ public final class UndoOperation {
         }
 
         return new PreparedUndo(undoState, snapshot, backupText, backupDotfiles,
-                SyncDifferences.of(remoteDotfiles, undoneDotfiles));
+                SyncDifferences.of(remoteDotfiles, undoneDotfiles), remoteStore);
     }
 
     /**

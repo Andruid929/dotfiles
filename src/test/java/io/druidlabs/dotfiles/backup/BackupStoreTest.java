@@ -15,7 +15,9 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -23,6 +25,7 @@ import java.util.Set;
 import java.util.stream.Stream;
 
 import io.druidlabs.dotfiles.Dotfile;
+import io.druidlabs.dotfiles.exceptions.BackupDamagedException;
 import io.druidlabs.dotfiles.exceptions.BlankValueException;
 import io.druidlabs.dotfiles.io.IOTasks;
 import io.druidlabs.dotfiles.persistence.JsonPersistence;
@@ -205,6 +208,132 @@ class BackupStoreTest {
     @Test
     void save_withNullSet_shouldThrowIllegalArgument() {
         assertThrows(IllegalArgumentException.class, () -> store.save(null));
+    }
+
+    @Test
+    void read_shouldGiveBackExactlyWhatSaveWrote() throws IOException {
+        String hash = store.save(inReverseKeyOrder());
+
+        String canonical = store.read(hash);
+
+        assertEquals(JsonHandler.canonicalSerialiseToJsonString(List.of(bashrc, gitconfig, vimrc)), canonical);
+        assertEquals(hash, HashHandler.hashDotfiles(JsonHandler.deserialiseToSet(canonical)));
+    }
+
+    @Test
+    void read_ofEmptySetBackup_shouldGiveEmptyArray() throws IOException {
+        //What a fresh machine's forced pull backs up, and what undoing it puts back
+        String hash = store.save(Set.of());
+
+        assertEquals("[]", store.read(hash));
+    }
+
+    @Test
+    void read_withNonAsciiContents_shouldKeepThem() throws IOException {
+        Dotfile notes = new Dotfile("notes", "café, naïve, 日本語, 🚀\n", "~", ".notes");
+
+        String hash = store.save(setOf(notes));
+
+        assertEquals("café, naïve, 日本語, 🚀\n",
+                JsonHandler.deserialiseToSet(store.read(hash)).iterator().next().getFileContents());
+    }
+
+    @Test
+    void read_afterHandEditOfContents_shouldThrowDamagedWithoutQuotingIt() throws IOException {
+        //Someone "fixed" a value in the backup instead of in .files
+        String hash = store.save(setOf(vimrc, bashrc));
+        Path backup = store.pathFor(hash);
+        Files.writeString(backup, Files.readString(backup).replace("set number", "set nonumber"));
+
+        BackupDamagedException e = assertThrows(BackupDamagedException.class, () -> store.read(hash));
+
+        assertEquals(hash, e.getHash());
+        assertTrue(e.getMessage().contains(hash));
+        assertFalse(e.getMessage().contains("number"));
+        assertFalse(e.getMessage().contains("alias"));
+    }
+
+    @Test
+    void read_afterEditorAddedFinalNewline_shouldThrowDamaged() throws IOException {
+        //Opened and saved in an editor that ends every file with a newline: same dotfiles, different bytes
+        String hash = store.save(setOf(vimrc));
+        Path backup = store.pathFor(hash);
+        Files.writeString(backup, Files.readString(backup) + "\n");
+
+        assertThrows(BackupDamagedException.class, () -> store.read(hash));
+    }
+
+    @Test
+    void read_ofSameDotfilesInAnotherLayout_shouldThrowDamaged() throws IOException {
+        //Reformatted, or written in the set's own order: it still parses to the same dotfiles, but it isn't the
+        //file that was backed up, and undoing a push uploads the text as it is
+        String hash = store.save(inReverseKeyOrder());
+        Path backup = store.pathFor(hash);
+
+        Files.writeString(backup, JsonHandler.serialiseToJsonString(inReverseKeyOrder()));
+        assertThrows(BackupDamagedException.class, () -> store.read(hash));
+
+        Files.writeString(backup, JsonHandler.getMapper().writerWithDefaultPrettyPrinter()
+                .writeValueAsString(List.of(bashrc, gitconfig, vimrc)));
+        assertThrows(BackupDamagedException.class, () -> store.read(hash));
+    }
+
+    @Test
+    void read_ofAnotherBackupCopiedOverIt_shouldThrowDamaged() throws IOException {
+        //A valid backup, but of other dotfiles: copied over by hand while sorting out the folder
+        String hash = store.save(setOf(vimrc));
+        String other = store.save(setOf(vimrc, bashrc));
+        Files.copy(store.pathFor(other), store.pathFor(hash), StandardCopyOption.REPLACE_EXISTING);
+
+        assertThrows(BackupDamagedException.class, () -> store.read(hash));
+        assertEquals(store.read(other), Files.readString(store.pathFor(hash)));
+    }
+
+    @Test
+    void read_ofCutOffBackup_shouldThrowDamaged() throws IOException {
+        //Copied by hand onto a disk that filled up
+        String hash = store.save(setOf(vimrc, bashrc));
+        Path backup = store.pathFor(hash);
+        String canonical = Files.readString(backup);
+        Files.writeString(backup, canonical.substring(0, canonical.length() / 2));
+
+        assertThrows(BackupDamagedException.class, () -> store.read(hash));
+    }
+
+    @Test
+    void read_ofBytesThatArentUtf8_shouldThrowDamaged() throws IOException {
+        //Re-saved by an editor in Windows-1252: é becomes a single byte that isn't valid UTF-8
+        Dotfile notes = new Dotfile("notes", "café\n", "~", ".notes");
+        String hash = store.save(setOf(notes));
+        Path backup = store.pathFor(hash);
+        Files.write(backup, Files.readString(backup).getBytes(StandardCharsets.ISO_8859_1));
+
+        BackupDamagedException e = assertThrows(BackupDamagedException.class, () -> store.read(hash));
+
+        assertEquals(hash, e.getHash());
+    }
+
+    @Test
+    void read_ofMissingBackup_shouldThrowNoSuchFile() throws IOException {
+        //Deleted by hand while .sync still names it
+        String hash = HashHandler.hashDotfiles(setOf(vimrc));
+
+        assertThrows(NoSuchFileException.class, () -> store.read(hash));
+
+        store.save(setOf(bashrc));
+
+        assertThrows(NoSuchFileException.class, () -> store.read(hash));
+    }
+
+    @Test
+    void read_withHashPointingOutsideTheBackupsFolder_shouldThrowBeforeReading() throws IOException {
+        //A hand-edited .sync: "../.files" would resolve to this file beside the backups folder
+        Files.createDirectories(backupsFolder);
+        Files.writeString(appFolder.resolve(".files.json"), "[]");
+
+        assertThrows(IllegalArgumentException.class, () -> store.read("../.files"));
+        assertThrows(IllegalArgumentException.class, () -> store.read(DRIVE_TAG));
+        assertThrows(BlankValueException.class, () -> store.read(""));
     }
 
     @Test

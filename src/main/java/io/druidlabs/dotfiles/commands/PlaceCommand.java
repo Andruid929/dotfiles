@@ -146,7 +146,6 @@ public final class PlaceCommand extends CommandAction {
             Files.createFile(file);
 
         } catch (FileAlreadyExistsException _) {
-            LOGGER.debug("File '{}' already exists, overwriting", file);
         }
 
         Files.writeString(file, contents);

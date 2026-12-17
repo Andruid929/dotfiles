@@ -31,8 +31,6 @@ public final class ViewCommand extends CommandAction {
             return ExitCode.OK;
         }
 
-        LOGGER.debug("Viewing dotfile with key '{}'", k);
-
         UserNotification.notify(formatData("Key", "File location"));
         UserNotification.notify(formatData(dotfile.getKey(), dotfile.getPathToFile()));
         UserNotification.notify("--------------");

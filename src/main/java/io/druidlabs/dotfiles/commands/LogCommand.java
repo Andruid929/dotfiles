@@ -17,7 +17,7 @@ import picocli.CommandLine.Spec;
  * Command to locate and optionally read the application log file.
  */
 @Command(name = "log", description = "Locate the log file")
-public class LogCommand extends CommandAction {
+public final class LogCommand extends CommandAction {
 
     private static final int MAX_READABLE_LINES = 200;
 

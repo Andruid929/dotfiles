@@ -2,8 +2,8 @@ package io.druidlabs.dotfiles.commands;
 
 import io.druidlabs.dotfiles.Worker;
 import io.druidlabs.dotfiles.util.UserNotification;
-import picocli.CommandLine;
 import picocli.CommandLine.Command;
+import picocli.CommandLine.ExitCode;
 import picocli.CommandLine.Parameters;
 
 /**
@@ -21,7 +21,7 @@ public final class RemoveCommand extends CommandAction {
         if (key.isBlank()) {
             UserNotification.notify("It's hard to remove an element whose key I don't know");
 
-            return CommandLine.ExitCode.OK;
+            return ExitCode.OK;
         }
 
         String dotfileKey = sanitiseKey(key);
@@ -31,7 +31,7 @@ public final class RemoveCommand extends CommandAction {
         if (!confirm("Are you sure?")) {
             UserNotification.notify("Remove operation cancelled");
 
-            return CommandLine.ExitCode.OK;
+            return ExitCode.OK;
         }
 
         boolean removed = Worker.removeDotfile(dotfileKey);
@@ -43,7 +43,7 @@ public final class RemoveCommand extends CommandAction {
             UserNotification.notify("No saved file found with key '{}'", dotfileKey);
         }
 
-        return CommandLine.ExitCode.OK;
+        return ExitCode.OK;
     }
 
 }

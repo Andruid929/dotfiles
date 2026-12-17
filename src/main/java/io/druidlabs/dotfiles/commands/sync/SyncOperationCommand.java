@@ -72,16 +72,18 @@ public abstract class SyncOperationCommand extends CommandAction {
      * but doesn't stop it. Without, the command is refused: the user is told why, what differs and how to go on
      * ({@link #conflictHint}), and the command should exit {@code USAGE} without changing anything.
      *
-     * @param operation    the command's operation, for "Failed to push" and the hint.
-     * @param state        the state {@code prepare} worked out.
-     * @param differences  what differs between the two sides, as {@code prepare} found.
-     * @param providerName the provider's display name.
-     * @param force        whether {@code --force} was given.
+     * @param operation          the command's operation, for "Failed to push" and the hint.
+     * @param state              the state {@code prepare} worked out.
+     * @param differences        what differs between the two sides, as {@code prepare} found.
+     * @param providerName       the provider's display name.
+     * @param localDotfilesEmpty whether this machine has no dotfiles, so the hint doesn't suggest a push, which refuses
+     *                           an empty set.
+     * @param force              whether {@code --force} was given.
      * @return {@code true} if the command must stop, {@code false} if it goes ahead.
      */
     protected final boolean refusesConflict(@NotNull SyncOperation operation, @NotNull SyncState state,
                                             @NotNull SyncDifferences differences, @NotNull String providerName,
-                                            boolean force) {
+                                            boolean localDotfilesEmpty, boolean force) {
         String conflict = conflictReason(state, providerName);
 
         if (conflict == null) {
@@ -98,7 +100,7 @@ public abstract class SyncOperationCommand extends CommandAction {
 
         describeDifferences(differences, providerName).forEach(UserNotification::notifyFailure);
 
-        conflictHint(operation, providerName).forEach(UserNotification::notifyFailure);
+        conflictHint(operation, state, providerName, localDotfilesEmpty).forEach(UserNotification::notifyFailure);
 
         return true;
     }
@@ -118,20 +120,52 @@ public abstract class SyncOperationCommand extends CommandAction {
      * Tells the user how to go on after a refused conflict, one command per line the way {@code git status} does:
      * the refused command with {@code --force} first, then the other one. Both lines say what gets replaced, so push
      * and pull describe the same choice in the same words.
+     * <p>
+     * The other command gets {@code --force} too when it would also be refused, so following the hint never ends in a
+     * second refusal; and a pull on a machine with no dotfiles names only {@code pull --force}, since push refuses to
+     * upload an empty set.
      *
-     * @param refused      the operation that was refused.
-     * @param providerName the provider's display name.
-     * @return the two lines, as sentences without a full stop.
+     * @param refused            the operation that was refused.
+     * @param state              the state that was refused.
+     * @param providerName       the provider's display name.
+     * @param localDotfilesEmpty whether this machine has no dotfiles.
+     * @return the lines, as sentences without a full stop.
      */
-    private static @NotNull List<String> conflictHint(@NotNull SyncOperation refused, @NotNull String providerName) {
+    private static @NotNull List<String> conflictHint(@NotNull SyncOperation refused, @NotNull SyncState state,
+                                                      @NotNull String providerName, boolean localDotfilesEmpty) {
         String replaceRemote = interpolate("to replace the dotfiles on {} with the ones on this machine", providerName);
 
         String replaceLocal = interpolate("to replace the dotfiles on this machine with the ones on {}", providerName);
 
-        return switch (refused) {
-            case PUSH -> List.of("Use 'dotfiles push --force' " + replaceRemote, "Use 'dotfiles pull' " + replaceLocal);
+        String otherCommandForce = refusedBothWays(state) ? " --force" : "";
 
-            case PULL -> List.of("Use 'dotfiles pull --force' " + replaceLocal, "Use 'dotfiles push' " + replaceRemote);
+        return switch (refused) {
+            case PUSH -> List.of("Use 'dotfiles push --force' " + replaceRemote,
+                    "Use 'dotfiles pull" + otherCommandForce + "' " + replaceLocal);
+
+            case PULL -> {
+                String pullLine = "Use 'dotfiles pull --force' " + replaceLocal;
+
+                yield localDotfilesEmpty
+                        ? List.of(pullLine)
+                        : List.of(pullLine, "Use 'dotfiles push" + otherCommandForce + "' " + replaceRemote);
+            }
+        };
+    }
+
+    /**
+     * Tells whether both push and pull refuse a state. {@code LOCAL_CHANGED} and {@code REMOTE_CHANGED} are each a
+     * conflict for one direction only and the case the other exists for, so only a state where both sides changed, or
+     * there's no record to tell, is refused both ways. A {@code switch} with no {@code default}, like
+     * {@link #conflictReason}, so a new state has to be decided here too.
+     *
+     * @param state the state that was refused.
+     * @return {@code true} if the other command would be refused too.
+     */
+    private static boolean refusedBothWays(@NotNull SyncState state) {
+        return switch (state) {
+            case BOTH_CHANGED, FIRST_SYNC -> true;
+            case IN_SYNC, UNRECORDED_MATCH, NO_REMOTE, LOCAL_CHANGED, REMOTE_CHANGED -> false;
         };
     }
 

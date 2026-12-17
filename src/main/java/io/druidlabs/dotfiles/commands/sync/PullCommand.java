@@ -92,7 +92,8 @@ public final class PullCommand extends SyncOperationCommand {
             return ExitCode.OK;
         }
 
-        if (refusesConflict(SyncOperation.PULL, state, preparedPull.getDifferences(), providerName, force)) {
+        if (refusesConflict(SyncOperation.PULL, state, preparedPull.getDifferences(), providerName,
+                localDotfiles.isEmpty(), force)) {
             return ExitCode.USAGE;
         }
 

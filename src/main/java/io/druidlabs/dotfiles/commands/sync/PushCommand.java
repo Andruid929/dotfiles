@@ -81,7 +81,8 @@ public final class PushCommand extends SyncOperationCommand {
 
         SyncState state = preparedPush.getSyncState();
 
-        if (refusesConflict(SyncOperation.PUSH, state, preparedPush.getDifferences(), providerName, force)) {
+        if (refusesConflict(SyncOperation.PUSH, state, preparedPush.getDifferences(), providerName,
+                localDotfiles.isEmpty(), force)) {
             return ExitCode.USAGE;
         }
 

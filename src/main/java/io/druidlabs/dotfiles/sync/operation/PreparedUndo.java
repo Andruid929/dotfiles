@@ -9,6 +9,7 @@ import java.util.Set;
 import io.druidlabs.dotfiles.Dotfile;
 import io.druidlabs.dotfiles.backup.UndoRecord;
 import io.druidlabs.dotfiles.sync.RemoteStore;
+import io.druidlabs.dotfiles.sync.SyncProvider;
 import io.druidlabs.dotfiles.sync.state.SyncDifferences;
 import io.druidlabs.dotfiles.sync.state.SyncSnapshot;
 
@@ -101,6 +102,14 @@ public final class PreparedUndo {
      */
     public @Nullable SyncDifferences getDifferences() {
         return differences;
+    }
+
+    /**
+     * @return the provider the push being undone went to, already checked to be the one set now, or {@code null} when
+     * undoing a pull, when there's nothing to undo, or when the push went to another provider.
+     */
+    public @Nullable SyncProvider getSyncProvider() {
+        return (remoteStore == null) ? null : remoteStore.getSyncProvider();
     }
 
     /**

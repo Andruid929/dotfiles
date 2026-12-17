@@ -277,7 +277,7 @@ class PushOperationTest {
 
         PreparedPush prepared = push.prepare(Set.of(bashrc(), editedVimrc()));
 
-        //Counted, it would be LOCAL_CHANGED and upload without asking
+        //Counted, it would be LOCAL_CHANGED and upload without --force
         assertEquals(SyncState.FIRST_SYNC, prepared.getSyncState());
         assertNull(prepared.getSnapshot());
         assertEquals(List.of(), prepared.getWarnings());
@@ -789,7 +789,7 @@ class PushOperationTest {
     }
 
     @Test
-    void execute_afterAnotherPushWhileAtThePrompt_shouldBackUpWhatPrepareFetched() throws Exception {
+    void execute_afterAnotherPushSincePreparing_shouldBackUpWhatPrepareFetched() throws Exception {
         //The accepted race: the remote isn't fetched again, so the push made in between is overwritten unbacked
         remoteHolds(dotfiles());
         lastSynced(dotfiles());

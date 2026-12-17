@@ -9,9 +9,6 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
 import java.util.Set;
 
 import io.druidlabs.dotfiles.Dotfile;
@@ -19,7 +16,6 @@ import io.druidlabs.dotfiles.backup.BackupStore;
 import io.druidlabs.dotfiles.backup.SyncOperation;
 import io.druidlabs.dotfiles.backup.UndoRecord;
 import io.druidlabs.dotfiles.constants.FilePaths;
-import io.druidlabs.dotfiles.sync.FetchResult;
 import io.druidlabs.dotfiles.sync.RemoteStore;
 import io.druidlabs.dotfiles.sync.SyncProvider;
 import io.druidlabs.dotfiles.sync.exceptions.RemoteUnreadableException;
@@ -36,7 +32,8 @@ import io.druidlabs.dotfiles.util.ExceptionUtil;
  * Pushes this machine's dotfiles to a {@link RemoteStore}, in two steps so the command can decide in between whether a
  * conflict stops it: {@link #prepare} only reads, and works out whether the push uploads, has nothing to do or is a
  * conflict; executing it then writes. Nothing here talks to the user: problems come back as exceptions or warnings
- * for the command to show.
+ * for the command to show. The comparison and the {@code .sync} handling are shared with {@link PullOperation}
+ * ({@link SyncComparison}, {@link SyncRecorder}).
  * <p>
  * The dotfiles, the {@code .sync} file and the backup store are all passed in, so tests run it against a fake store
  * and a temporary folder, never {@code Worker} or the real app folder.
@@ -122,42 +119,16 @@ public final class PushOperation {
             throw new IllegalArgumentException("Local dotfiles are required to push");
         }
 
-        SyncProvider currentProvider = remoteStore.getSyncProvider();
-
-        List<String> warnings = new ArrayList<>();
-
-        SyncSnapshot snapshot = recorder.readUsableSnapshot(currentProvider, OPERATION, warnings);
-
-        String snapshotHash = (snapshot == null) ? null : snapshot.hash();
-
+        //Serialised once: the upload sends this exact text, so what's recorded is what was sent
         String localDotfilesCanonical = JsonHandler.canonicalSerialiseToJsonString(localDotfiles);
 
         String localDotfilesHash = HashHandler.hash(localDotfilesCanonical);
 
-        FetchResult remoteFetchResult = remoteStore.fetch().orElse(null);
+        SyncComparison comparison = SyncComparison.compare(remoteStore, recorder, localDotfiles, localDotfilesHash,
+                OPERATION);
 
-        Set<Dotfile> remoteDotfiles;
-
-        String remoteHash;
-
-        if (remoteFetchResult == null) {
-            remoteDotfiles = null;
-
-            remoteHash = null;
-
-        } else {
-            remoteDotfiles = RemoteDotfiles.parse(remoteFetchResult.content(), currentProvider, OPERATION);
-
-            remoteHash = HashHandler.hashDotfiles(remoteDotfiles);
-        }
-
-        SyncState syncState = SyncState.of(localDotfilesHash, remoteHash, snapshotHash);
-
-        SyncDifferences syncDifferences = SyncDifferences.of(localDotfiles,
-                Objects.requireNonNullElse(remoteDotfiles, Set.of()));
-
-        return new PreparedPush(syncState, syncDifferences, localDotfilesCanonical, localDotfilesHash,
-                remoteDotfiles, snapshot, warnings);
+        return new PreparedPush(comparison.syncState(), comparison.differences(), localDotfilesCanonical,
+                localDotfilesHash, comparison.remoteDotfiles(), comparison.snapshot(), comparison.warnings());
     }
 
     /**

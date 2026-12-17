@@ -75,18 +75,7 @@ final class SyncRecorder {
             savedSnapshot = snapshotIO.readSnapshot(snapshotPath);
 
         } catch (IOException e) {
-            String firstSync = "so this " + operation + " is treated as a first sync";
-
-            String warning;
-
-            if (e instanceof JsonProcessingException) {
-                warning = "Couldn't read the sync record because it is damaged, " + firstSync;
-
-            } else {
-                warning = ExceptionUtil.describeIOFailure(e,
-                        "Couldn't read the sync record because {}, " + firstSync,
-                        "Couldn't read the sync record, " + firstSync);
-            }
+            String warning = firstSyncWarning(operation, e);
 
             warnings.add(warning);
 
@@ -96,6 +85,37 @@ final class SyncRecorder {
         return savedSnapshot
                 .filter(snapshot -> provider.getId().equals(snapshot.providerId()))
                 .orElse(null);
+    }
+
+    /**
+     * Words the warning for a {@code .sync} that can't be read, saying the operation goes ahead as a first sync.
+     *
+     * @param operation the operation, as in "this push is treated as a first sync".
+     * @param e         why {@code .sync} couldn't be read.
+     * @return the warning to show the user.
+     */
+    private static @NotNull String firstSyncWarning(@NotNull String operation, @NotNull IOException e) {
+        String firstSync = "so this " + operation + " is treated as a first sync";
+
+        if (e instanceof JsonProcessingException) {
+            return "Couldn't read the sync record because it is damaged, " + firstSync;
+        }
+
+        return ExceptionUtil.describeIOFailure(e,
+                "Couldn't read the sync record because {}, " + firstSync,
+                "Couldn't read the sync record, " + firstSync);
+    }
+
+    /**
+     * Reads {@code .sync} as it is, whichever provider it was taken with. Unlike {@link #readUsableSnapshot}, a problem
+     * isn't turned into a warning, since undo can't go by a record it can't read.
+     *
+     * @return the record of the last sync, or an empty {@code Optional} if there's no {@code .sync}.
+     * @throws IOException if {@code .sync} exists but can't be read, a damaged one as a
+     *                     {@link JsonProcessingException}.
+     */
+    @NotNull Optional<SyncSnapshot> read() throws IOException {
+        return snapshotIO.readSnapshot(snapshotPath);
     }
 
     /**

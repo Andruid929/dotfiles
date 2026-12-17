@@ -10,61 +10,19 @@ import java.util.List;
 import java.util.Locale;
 
 import io.druidlabs.dotfiles.backup.SyncOperation;
-import io.druidlabs.dotfiles.commands.CommandAction;
-import io.druidlabs.dotfiles.sync.exceptions.MissingCredentialsException;
-import io.druidlabs.dotfiles.sync.exceptions.MissingSyncProviderException;
-import io.druidlabs.dotfiles.sync.exceptions.RemoteUnreadableException;
-import io.druidlabs.dotfiles.sync.exceptions.SyncAuthenticationException;
-import io.druidlabs.dotfiles.sync.exceptions.SyncException;
 import io.druidlabs.dotfiles.sync.state.SyncDifferences;
 import io.druidlabs.dotfiles.sync.state.SyncState;
 import io.druidlabs.dotfiles.util.UserNotification;
-import picocli.CommandLine.ExitCode;
 
 /**
  * Base class for the commands that move dotfiles between this machine and the sync provider, such as {@code push},
- * holding what they share: how a failed sync is reported and which exit code it gets, and how a conflict is handled.
+ * holding how they handle a conflict. How a failed sync is reported comes from {@link SyncCommand}.
  * <p>
  * Conflicts follow git's model (plan §1): a conflict stops the command, which says why and what differs, and only
  * {@code --force} goes through. Sync commands never prompt, so they behave the same in a terminal and in a script.
  * Which states are conflicts depends on the direction, so each command says so through {@link #conflictReason}.
  */
-public abstract class SyncOperationCommand extends CommandAction {
-
-    /**
-     * Shows the user why a sync operation failed, logs it, and picks the exit code. Problems the user has to fix exit
-     * {@code USAGE}: no provider set, no {@code credentials.json}, not logged in or a login that expired or was revoked,
-     * and a remote save file that can't be read. Anything else exits {@code SOFTWARE}, with the stack trace in the log.
-     * <p>
-     * The messages of {@link RemoteUnreadableException} and the store's request failures are complete sentences
-     * ("Failed to ..."), so they're shown as they are. A remote that can't be read is logged without its cause, since
-     * Jackson's message can quote the token it stopped at, which could be part of a secret.
-     *
-     * @param operation the operation that failed, completing "Failed to ...", such as {@code push}.
-     * @param e         the failure.
-     * @return the exit code to return.
-     */
-    protected final int reportSyncFailure(@NotNull String operation, @NotNull SyncException e) {
-        return switch (e) {
-            case MissingSyncProviderException _, MissingCredentialsException _, SyncAuthenticationException _ -> {
-                notifyAndLogFailure("Failed to {}. {}", operation, e.getMessage());
-
-                yield ExitCode.USAGE;
-            }
-
-            case RemoteUnreadableException _ -> {
-                notifyAndLogFailure(e.getMessage());
-
-                yield ExitCode.USAGE;
-            }
-
-            default -> {
-                notifyAndLogFailureWithException(e.getMessage(), e);
-
-                yield ExitCode.SOFTWARE;
-            }
-        };
-    }
+public abstract class SyncOperationCommand extends SyncCommand {
 
     /**
      * Decides whether a conflict stops the command. A state that isn't a conflict for this command

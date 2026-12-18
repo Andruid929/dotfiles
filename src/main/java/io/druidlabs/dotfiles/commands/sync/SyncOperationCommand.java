@@ -1,11 +1,8 @@
 package io.druidlabs.dotfiles.commands.sync;
 
-import static io.github.andruid929.leutils.stringutil.StringFormatter.interpolate;
-
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
@@ -16,7 +13,8 @@ import io.druidlabs.dotfiles.util.UserNotification;
 
 /**
  * Base class for the commands that move dotfiles between this machine and the sync provider, such as {@code push},
- * holding how they handle a conflict. How a failed sync is reported comes from {@link SyncCommand}.
+ * holding how they handle a conflict. How a failed sync is reported comes from {@link SyncCommand}, and the words for
+ * what differs and which command to run from {@link SyncMessages}, which {@code status} shares.
  * <p>
  * Conflicts follow git's model (plan §1): a conflict stops the command, which says why and what differs, and only
  * {@code --force} goes through. Sync commands never prompt, so they behave the same in a terminal and in a script.
@@ -56,7 +54,7 @@ public abstract class SyncOperationCommand extends SyncCommand {
 
         notifyAndLogFailure("Failed to {}. {}", operation.name().toLowerCase(Locale.ROOT), conflict);
 
-        describeDifferences(differences, providerName).forEach(UserNotification::notifyFailure);
+        SyncMessages.describeDifferences(differences, providerName).forEach(UserNotification::notifyFailure);
 
         conflictHint(operation, state, providerName, localDotfilesEmpty).forEach(UserNotification::notifyFailure);
 
@@ -91,69 +89,19 @@ public abstract class SyncOperationCommand extends SyncCommand {
      */
     private static @NotNull List<String> conflictHint(@NotNull SyncOperation refused, @NotNull SyncState state,
                                                       @NotNull String providerName, boolean localDotfilesEmpty) {
-        String replaceRemote = interpolate("to replace the dotfiles on {} with the ones on this machine", providerName);
-
-        String replaceLocal = interpolate("to replace the dotfiles on this machine with the ones on {}", providerName);
-
-        String otherCommandForce = refusedBothWays(state) ? " --force" : "";
+        boolean otherCommandForce = SyncMessages.refusedBothWays(state);
 
         return switch (refused) {
-            case PUSH -> List.of("Use 'dotfiles push --force' " + replaceRemote,
-                    "Use 'dotfiles pull" + otherCommandForce + "' " + replaceLocal);
+            case PUSH -> List.of(SyncMessages.pushLine(providerName, true),
+                    SyncMessages.pullLine(providerName, otherCommandForce));
 
             case PULL -> {
-                String pullLine = "Use 'dotfiles pull --force' " + replaceLocal;
+                String pullLine = SyncMessages.pullLine(providerName, true);
 
                 yield localDotfilesEmpty
                         ? List.of(pullLine)
-                        : List.of(pullLine, "Use 'dotfiles push" + otherCommandForce + "' " + replaceRemote);
+                        : List.of(pullLine, SyncMessages.pushLine(providerName, otherCommandForce));
             }
         };
-    }
-
-    /**
-     * Tells whether both push and pull refuse a state. {@code LOCAL_CHANGED} and {@code REMOTE_CHANGED} are each a
-     * conflict for one direction only and the case the other exists for, so only a state where both sides changed, or
-     * there's no record to tell, is refused both ways. A {@code switch} with no {@code default}, like
-     * {@link #conflictReason}, so a new state has to be decided here too.
-     *
-     * @param state the state that was refused.
-     * @return {@code true} if the other command would be refused too.
-     */
-    private static boolean refusedBothWays(@NotNull SyncState state) {
-        return switch (state) {
-            case BOTH_CHANGED, FIRST_SYNC -> true;
-            case IN_SYNC, UNRECORDED_MATCH, NO_REMOTE, LOCAL_CHANGED, REMOTE_CHANGED -> false;
-        };
-    }
-
-    /**
-     * Lists what differs between the two sides, one line per kind of difference, leaving out the kinds with no keys.
-     * In a conflict there's always at least one line, since the hashes differ exactly when the differences do.
-     *
-     * @param differences  what {@code prepare} found.
-     * @param providerName the provider's display name.
-     * @return the lines, such as "Only on Google Drive: gitconfig".
-     */
-    protected static @NotNull List<String> describeDifferences(@NotNull SyncDifferences differences,
-                                                               @NotNull String providerName) {
-        List<String> lines = new ArrayList<>();
-
-        if (!differences.getOnlyLocal().isEmpty()) {
-            lines.add("Only on this machine: " + String.join(", ", differences.getOnlyLocal()));
-        }
-
-        if (!differences.getOnlyRemote().isEmpty()) {
-            String onlyRemote = interpolate("Only on {}: {}",
-                    providerName, String.join(", ", differences.getOnlyRemote()));
-
-            lines.add(onlyRemote);
-        }
-
-        if (!differences.getChanged().isEmpty()) {
-            lines.add("Different on each: " + String.join(", ", differences.getChanged()));
-        }
-
-        return lines;
     }
 }

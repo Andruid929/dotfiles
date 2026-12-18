@@ -110,7 +110,7 @@ public final class PushCommand extends SyncOperationCommand {
 
                 notifyAndLog("Pushed {} {} to {}", count, noun, providerName);
 
-                describeDifferences(preparedPush.getDifferences(), providerName).forEach(LOGGER::info);
+                SyncMessages.describeDifferences(preparedPush.getDifferences(), providerName).forEach(LOGGER::info);
             }
         }
 

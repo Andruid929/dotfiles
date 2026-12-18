@@ -123,7 +123,7 @@ public final class PullCommand extends SyncOperationCommand {
 
                 notifyAndLog("Pulled {} {} from {}", count, noun, providerName);
 
-                describeDifferences(preparedPull.getDifferences(), providerName).forEach(LOGGER::info);
+                SyncMessages.describeDifferences(preparedPull.getDifferences(), providerName).forEach(LOGGER::info);
             }
 
             case NOTHING_TO_PULL ->

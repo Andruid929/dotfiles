@@ -173,7 +173,7 @@ class BrokenSaveFileTest {
         assertEquals("Fix '" + saveFile + "' by hand", BrokenSaveFile.wayOut(saveFile, null));
     }
 
-    @Command(name = "dotfiles", subcommands = {PullLike.class, ListLike.class})
+    @Command(name = "dotfiles", subcommands = {PullLike.class, ListLike.class, LoginLike.class, LogoutLike.class})
     static class RootLike implements Runnable {
 
         @Option(names = {"-V", "-v", "--version"}, versionHelp = true)
@@ -212,6 +212,28 @@ class BrokenSaveFileTest {
         }
     }
 
+    @Command(name = "login")
+    static class LoginLike implements Runnable {
+
+        @Option(names = {"-c", "--credentials"})
+        String credentials;
+
+        @Override
+        public void run() {
+        }
+    }
+
+    @Command(name = "logout")
+    static class LogoutLike implements Runnable {
+
+        @Option(names = {"-f", "--force"})
+        boolean force;
+
+        @Override
+        public void run() {
+        }
+    }
+
     private static boolean mayRun(String... args) {
         return BrokenSaveFile.mayRun(new CommandLine(new RootLike()).parseArgs(args));
     }
@@ -226,10 +248,23 @@ class BrokenSaveFileTest {
     }
 
     @Test
-    void mayRun_shouldStopEveryCommandThatWouldUseTheDotfiles() {
+    void mayRun_shouldLetPullThrough_withOrWithoutForce() {
+        assertTrue(mayRun("pull"));
+        assertTrue(mayRun("pull", "--force"));
+        assertTrue(mayRun("pull", "-f"));
+    }
+
+    @Test
+    void mayRun_shouldLetLoginAndLogoutThrough_soAUserWhoIsntLoggedInCanGetToThePull() {
+        assertTrue(mayRun("login"));
+        assertTrue(mayRun("login", "--credentials", "client_secret.json"));
+        assertTrue(mayRun("logout"));
+        assertTrue(mayRun("logout", "--force"));
+    }
+
+    @Test
+    void mayRun_shouldStopEveryOtherCommand() {
         assertFalse(mayRun("list"));
-        assertFalse(mayRun("pull"));
-        assertFalse(mayRun("pull", "--force"));
         assertFalse(mayRun());
     }
 }

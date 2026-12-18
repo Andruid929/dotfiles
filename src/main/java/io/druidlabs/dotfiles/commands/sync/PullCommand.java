@@ -7,15 +7,20 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.nio.file.Path;
 import java.util.Set;
 
+import io.druidlabs.dotfiles.BrokenSaveFile;
 import io.druidlabs.dotfiles.Dotfile;
 import io.druidlabs.dotfiles.Worker;
 import io.druidlabs.dotfiles.backup.SyncOperation;
+import io.druidlabs.dotfiles.constants.FilePaths;
 import io.druidlabs.dotfiles.sync.RemoteStore;
 import io.druidlabs.dotfiles.sync.SyncWorker;
+import io.druidlabs.dotfiles.sync.exceptions.MissingSyncProviderException;
 import io.druidlabs.dotfiles.sync.exceptions.SyncException;
 import io.druidlabs.dotfiles.sync.operation.PreparedPull;
+import io.druidlabs.dotfiles.sync.operation.PreparedRestore;
 import io.druidlabs.dotfiles.sync.operation.PullOperation;
 import io.druidlabs.dotfiles.sync.operation.PullResult;
 import io.druidlabs.dotfiles.sync.state.SyncState;
@@ -39,6 +44,12 @@ import picocli.CommandLine.Option;
  * The pull writes the save file itself, so saving is turned off before it runs; otherwise {@link Worker#dismiss()}
  * would write the dotfiles loaded at startup back over the pulled ones.
  * <p>
+ * It's the one sync operation that runs on a save file whose contents won't load ({@link Worker#isSaveFileBroken()}, plan
+ * §5), since there's then nothing on this machine to compare with: it refuses, showing what the remote holds and
+ * naming {@code --force}, and with {@code --force} replaces the broken file with the remote dotfiles, keeping it as
+ * {@code .files.broken-<time>}. With no remote dotfiles to restore from it refuses even then, since replacing a broken
+ * file with none only loses what's still in it.
+ * <p>
  * Hidden from {@code -h} until sync is released, but still usable.
  */
 @Command(name = "pull", description = "Pull dotfiles from the sync provider", hidden = true)
@@ -49,6 +60,12 @@ public final class PullCommand extends SyncOperationCommand {
 
     @Override
     public Integer call() {
+        String brokenSaveFileMessage = Worker.getBrokenSaveFileMessage();
+
+        if (brokenSaveFileMessage != null) {
+            return restoreBrokenSaveFile(brokenSaveFileMessage);
+        }
+
         Set<Dotfile> localDotfiles = Worker.getLoadedDotfilesSet();
 
         RemoteStore store;
@@ -134,6 +151,106 @@ public final class PullCommand extends SyncOperationCommand {
         }
 
         return ExitCode.OK;
+    }
+
+    /**
+     * Replaces a save file whose contents won't load with the remote dotfiles, only with {@code --force}. Every
+     * refusal starts with why the save file can't be loaded, as every other command does, and exits {@code USAGE}.
+     *
+     * @param brokenSaveFileMessage why the save file can't be loaded, from {@link Worker#getBrokenSaveFileMessage()}.
+     * @return the exit code.
+     */
+    private int restoreBrokenSaveFile(@NotNull String brokenSaveFileMessage) {
+        String fixByHand = BrokenSaveFile.wayOut(FilePaths.SAVE_FILE, null);
+
+        RemoteStore store;
+
+        PullOperation pullOperation;
+
+        PreparedRestore preparedRestore;
+
+        try {
+            store = SyncWorker.getRemoteStore();
+
+            pullOperation = new PullOperation(store);
+
+            preparedRestore = pullOperation.prepareRestore();
+
+        } catch (MissingSyncProviderException e) {
+            //Setting one needs config, which can't run on a broken save file either, so the only way is by hand
+            UserNotification.notifyFailure(brokenSaveFileMessage);
+            UserNotification.notifyFailure(fixByHand);
+
+            return ExitCode.USAGE;
+
+        } catch (JsonProcessingException e) {
+            UserNotification.notifyFailure(brokenSaveFileMessage);
+
+            notifyAndLogFailureWithException("Failed to pull, the dotfiles on the sync provider couldn't be "
+                    + "processed", e);
+
+            return ExitCode.SOFTWARE;
+
+        } catch (SyncException e) {
+            UserNotification.notifyFailure(brokenSaveFileMessage);
+
+            return reportSyncFailure("pull", e);
+        }
+
+        String providerName = store.getSyncProvider().getName();
+
+        Set<Dotfile> remoteDotfiles = preparedRestore.getRemoteDotfiles();
+
+        if (remoteDotfiles == null || remoteDotfiles.isEmpty()) {
+            UserNotification.notifyFailure(brokenSaveFileMessage);
+
+            UserNotification.notifyFailure((remoteDotfiles == null)
+                    ? interpolate("Nothing to pull, there's no save file on {}", providerName)
+                    : interpolate("Nothing to pull, the save file on {} holds no dotfiles", providerName));
+
+            UserNotification.notifyFailure(fixByHand);
+
+            return ExitCode.USAGE;
+        }
+
+        String holds = interpolate("{} holds {}: {}", providerName, countOf(remoteDotfiles),
+                String.join(", ", remoteDotfiles.stream().map(Dotfile::getKey).sorted().toList()));
+
+        if (!force) {
+            UserNotification.notifyFailure(brokenSaveFileMessage);
+            UserNotification.notifyFailure(holds);
+            UserNotification.notifyFailure("Use 'dotfiles pull --force' to replace '{}' with them. The broken file is "
+                    + "kept beside it", FilePaths.SAVE_FILE);
+
+            return ExitCode.USAGE;
+        }
+
+        //Already off, since the file didn't load, but the pull writes the save file itself either way
+        Worker.disableSaving();
+
+        Path copy;
+
+        try {
+            copy = pullOperation.executeRestore(preparedRestore);
+
+        } catch (SyncException e) {
+            return reportSyncFailure("pull", e);
+        }
+
+        notifyAndLog("Replaced the broken save file with the {} from {}. The broken file was kept as {}",
+                countOf(remoteDotfiles), providerName, copy);
+
+        return ExitCode.OK;
+    }
+
+    /**
+     * @param dotfiles the dotfiles to count.
+     * @return the count with the right noun, such as "1 dotfile" or "11 dotfiles".
+     */
+    private static @NotNull String countOf(@NotNull Set<Dotfile> dotfiles) {
+        int count = dotfiles.size();
+
+        return count + ((count == 1) ? " dotfile" : " dotfiles");
     }
 
     @Override

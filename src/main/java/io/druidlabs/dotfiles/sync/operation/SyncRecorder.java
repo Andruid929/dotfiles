@@ -77,7 +77,7 @@ final class SyncRecorder {
             savedSnapshot = snapshotIO.readSnapshot(snapshotPath);
 
         } catch (IOException e) {
-            String warning = firstSyncWarning(operation, e);
+            String warning = firstSyncWarning("this " + operation, e);
 
             warnings.add(warning);
 
@@ -90,14 +90,15 @@ final class SyncRecorder {
     }
 
     /**
-     * Words the warning for a {@code .sync} that can't be read, saying the operation goes ahead as a first sync.
+     * Words the warning for a {@code .sync} that can't be read, saying what goes ahead as a first sync. Push, pull and
+     * {@code status} share it, so a damaged record reads the same wherever it's found.
      *
-     * @param operation the operation, as in "this push is treated as a first sync".
-     * @param e         why {@code .sync} couldn't be read.
+     * @param treatedAsFirstSync what is treated as a first sync, as in "this push" or "the next push or pull".
+     * @param e                  why {@code .sync} couldn't be read.
      * @return the warning to show the user.
      */
-    private static @NotNull String firstSyncWarning(@NotNull String operation, @NotNull IOException e) {
-        String firstSync = "so this " + operation + " is treated as a first sync";
+    static @NotNull String firstSyncWarning(@NotNull String treatedAsFirstSync, @NotNull IOException e) {
+        String firstSync = "so " + treatedAsFirstSync + " is treated as a first sync";
 
         if (e instanceof JsonProcessingException) {
             return "Couldn't read the sync record because it is damaged, " + firstSync;

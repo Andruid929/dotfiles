@@ -37,10 +37,16 @@ public final class SyncStatusCheck {
     private static final String NEXT_SYNC = "the next push or pull";
 
     /**
-     * The operation's name for the messages shared with push and pull, as in "Fix or delete the save file on Google
-     * Drive, then check again".
+     * The operation's name for the warnings shared with push and pull. {@link #remote} never shows them, since
+     * {@link #local} already reports a {@code .sync} that can't be read.
      */
     private static final String OPERATION = "check";
+
+    /**
+     * What to run once a broken save file is fixed, as in "Fix or delete the save file on Google Drive, then run
+     * 'dotfiles status --fetch' again".
+     */
+    private static final String RUN_AGAIN = "run 'dotfiles status --fetch'";
 
     /**
      * The store whose provider the record has to match, and which {@link #remote} fetches from.
@@ -141,7 +147,7 @@ public final class SyncStatusCheck {
         String localDotfilesHash = HashHandler.hashDotfiles(localDotfiles);
 
         SyncComparison comparison = SyncComparison.compare(remoteStore, recorder, localDotfiles, localDotfilesHash,
-                OPERATION);
+                OPERATION, RUN_AGAIN);
 
         Set<Dotfile> remoteDotfiles = comparison.remoteDotfiles();
 

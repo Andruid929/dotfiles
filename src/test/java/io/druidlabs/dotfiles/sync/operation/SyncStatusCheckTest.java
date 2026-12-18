@@ -541,7 +541,7 @@ class SyncStatusCheckTest {
         RemoteUnreadableException e = assertThrows(RemoteUnreadableException.class, () -> check.remote(dotfiles()));
 
         assertFalse(e.getMessage().contains("hunter2"), e.getMessage());
-        assertTrue(e.getMessage().endsWith("then check again"), e.getMessage());
+        assertTrue(e.getMessage().endsWith("then run 'dotfiles status --fetch' again"), e.getMessage());
 
         assertEquals(before, appFolderContents());
     }

@@ -20,7 +20,6 @@ import io.druidlabs.dotfiles.sync.operation.LocalSyncState;
 import io.druidlabs.dotfiles.sync.operation.LocalSyncStatus;
 import io.druidlabs.dotfiles.sync.operation.RemoteSyncStatus;
 import io.druidlabs.dotfiles.sync.operation.SyncStatusCheck;
-import io.druidlabs.dotfiles.sync.state.SyncState;
 import io.druidlabs.dotfiles.util.UserNotification;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.ExitCode;
@@ -168,7 +167,7 @@ public final class StatusCommand extends SyncCommand {
 
             RemoteSyncStatus remoteStatus = check.remote(localDotfiles);
 
-            UserNotification.notify(describeRemoteState(remoteStatus.state(), providerName));
+            UserNotification.notify(describeRemoteState(remoteStatus, providerName));
 
             SyncMessages.describeDifferences(remoteStatus.differences(), providerName)
                     .forEach(UserNotification::notify);
@@ -223,14 +222,19 @@ public final class StatusCommand extends SyncCommand {
 
     /**
      * Words how this machine and the provider stand. A {@code switch} with no {@code default}, so a new state doesn't
-     * compile until it's worded here.
+     * compile until it's worded here. With no dotfiles on either side it says just that, since "in sync" or "the
+     * same dotfiles" reads oddly about nothing.
      *
-     * @param state        what {@link SyncStatusCheck#remote} found.
+     * @param status       what {@link SyncStatusCheck#remote} found.
      * @param providerName the provider's display name.
      * @return the line, such as "This machine changed since the last sync, Google Drive didn't".
      */
-    static @NotNull String describeRemoteState(@NotNull SyncState state, @NotNull String providerName) {
-        return switch (state) {
+    static @NotNull String describeRemoteState(@NotNull RemoteSyncStatus status, @NotNull String providerName) {
+        if (status.localEmpty() && status.remoteEmpty()) {
+            return interpolate("There are no dotfiles on this machine or on {}", providerName);
+        }
+
+        return switch (status.state()) {
             case IN_SYNC -> interpolate("This machine and {} are in sync", providerName);
             case UNRECORDED_MATCH -> interpolate("This machine and {} hold the same dotfiles, but they aren't recorded "
                     + "as synced", providerName);
@@ -260,9 +264,10 @@ public final class StatusCommand extends SyncCommand {
         return switch (status.state()) {
             case IN_SYNC -> List.of();
 
-            //Both empty: push refuses an empty set and pull a save file holding none, so neither would record it
+            //Both empty: push refuses an empty set and pull a save file holding none, so neither would record it,
+            //and the state line already says there's nothing on either side
             case UNRECORDED_MATCH -> localEmpty
-                    ? List.of(nothingToSync(providerName))
+                    ? List.of()
                     : List.of("Use 'dotfiles push' or 'dotfiles pull' to record it, which changes no dotfiles");
 
             case NO_REMOTE -> localEmpty
@@ -295,7 +300,8 @@ public final class StatusCommand extends SyncCommand {
     }
 
     /**
-     * The line for when neither side has any dotfiles, so neither push nor pull has anything to do.
+     * The line for when this machine has no dotfiles and the provider no save file, so neither push nor pull has
+     * anything to do.
      *
      * @param providerName the provider's display name.
      * @return the line.

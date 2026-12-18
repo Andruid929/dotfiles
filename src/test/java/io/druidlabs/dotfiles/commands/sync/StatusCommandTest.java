@@ -185,10 +185,27 @@ class StatusCommandTest {
     @Test
     void describeRemoteState_shouldNameTheProviderInEveryState() {
         for (SyncState state : SyncState.values()) {
-            String line = StatusCommand.describeRemoteState(state, DRIVE);
+            String line = StatusCommand.describeRemoteState(status(state, false, false), DRIVE);
 
             assertTrue(line.contains(DRIVE), state + ": " + line);
         }
+    }
+
+    @Test
+    void describeRemoteState_withNothingOnEitherSide_shouldSaySo_withNothingToRun() {
+        //A new machine checking a save file emptied elsewhere: same hash, but "the same dotfiles" would read oddly
+        for (SyncState state : List.of(SyncState.UNRECORDED_MATCH, SyncState.IN_SYNC)) {
+            RemoteSyncStatus bothEmpty = status(state, true, true);
+
+            assertEquals("There are no dotfiles on this machine or on Google Drive",
+                    StatusCommand.describeRemoteState(bothEmpty, DRIVE), state.name());
+
+            assertEquals(List.of(), StatusCommand.recommend(bothEmpty, DRIVE), state.name());
+        }
+
+        //With no save file at all, the state line says so and the recommendation says there's nothing to sync
+        assertEquals(List.of("Nothing to sync, there are no dotfiles on this machine or on Google Drive"),
+                StatusCommand.recommend(status(SyncState.NO_REMOTE, true, false), DRIVE));
     }
 
     @Test

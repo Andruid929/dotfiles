@@ -29,7 +29,7 @@ final class RemoteDotfiles {
      *
      * @param content   the file's contents, as fetched.
      * @param provider  the provider the file is on, for the message.
-     * @param operation the operation reading it, as in "then push again".
+     * @param operation what to run again once the file is fixed, as in "then push again".
      * @return the remote dotfiles.
      * @throws RemoteUnreadableException if the file can't be read as dotfiles. Its message says where the file breaks
      *                                   without quoting any of it, since the file can hold secrets such as a saved

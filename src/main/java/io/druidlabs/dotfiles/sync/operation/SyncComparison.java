@@ -43,6 +43,26 @@ record SyncComparison(@NotNull SyncState syncState, @NotNull SyncDifferences dif
     }
 
     /**
+     * Compares as {@link #compare(RemoteStore, SyncRecorder, Set, String, String, String)} does, for an operation run
+     * again by its own name, as in "then push again".
+     *
+     * @param remoteStore   the store to fetch from.
+     * @param recorder      reads {@code .sync}.
+     * @param localDotfiles this machine's dotfiles.
+     * @param localHash     their hash, which the caller has already worked out in the form it needs.
+     * @param operation     the operation comparing, for its messages, such as {@code push}.
+     * @return what was found.
+     * @throws JsonProcessingException   if the remote dotfiles can't be hashed.
+     * @throws RemoteUnreadableException if the remote save file exists but can't be read as dotfiles.
+     * @throws SyncException             if the remote save file can't be fetched, such as when offline or logged out.
+     */
+    static @NotNull SyncComparison compare(@NotNull RemoteStore remoteStore, @NotNull SyncRecorder recorder,
+                                           @NotNull Set<Dotfile> localDotfiles, @NotNull String localHash,
+                                           @NotNull String operation) throws JsonProcessingException, SyncException {
+        return compare(remoteStore, recorder, localDotfiles, localHash, operation, operation);
+    }
+
+    /**
      * Compares this machine's dotfiles with the remote copy and the last sync, without writing anything. It reads
      * {@code .sync}, fetches the remote save file once, and compares the hashes of both sides with the last sync
      * ({@link SyncState}) and the dotfiles themselves ({@link SyncDifferences}).
@@ -58,7 +78,9 @@ record SyncComparison(@NotNull SyncState syncState, @NotNull SyncDifferences dif
      * @param recorder      reads {@code .sync}.
      * @param localDotfiles this machine's dotfiles.
      * @param localHash     their hash, which the caller has already worked out in the form it needs.
-     * @param operation     the operation comparing, for its messages, such as {@code push}.
+     * @param operation     the operation comparing, for its warnings, as in "so this push is treated as a first sync".
+     * @param runAgain      what to run once a broken remote save file is fixed, as in "then push again" or "then run
+     *                      'dotfiles status --fetch' again".
      * @return what was found.
      * @throws JsonProcessingException   if the remote dotfiles can't be hashed.
      * @throws RemoteUnreadableException if the remote save file exists but can't be read as dotfiles. Its message
@@ -67,7 +89,8 @@ record SyncComparison(@NotNull SyncState syncState, @NotNull SyncDifferences dif
      */
     static @NotNull SyncComparison compare(@NotNull RemoteStore remoteStore, @NotNull SyncRecorder recorder,
                                            @NotNull Set<Dotfile> localDotfiles, @NotNull String localHash,
-                                           @NotNull String operation) throws JsonProcessingException, SyncException {
+                                           @NotNull String operation, @NotNull String runAgain)
+            throws JsonProcessingException, SyncException {
         SyncProvider provider = remoteStore.getSyncProvider();
 
         List<String> warnings = new ArrayList<>();
@@ -83,7 +106,7 @@ record SyncComparison(@NotNull SyncState syncState, @NotNull SyncDifferences dif
         String remoteHash = null;
 
         if (fetched != null) {
-            remoteDotfiles = RemoteDotfiles.parse(fetched.content(), provider, operation);
+            remoteDotfiles = RemoteDotfiles.parse(fetched.content(), provider, runAgain);
 
             remoteHash = HashHandler.hashDotfiles(remoteDotfiles);
         }

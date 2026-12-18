@@ -652,6 +652,11 @@ class PullOperationTest {
 
                 lockFolder(appFolder);
             }
+
+            @Override
+            public Path copyAside(String suffix) throws IOException {
+                return files.copyAside(suffix);
+            }
         };
 
         PullOperation lockingPull = new PullOperation(store, thenLock, new BackupStore(backupDir), syncFile, CLOCK);

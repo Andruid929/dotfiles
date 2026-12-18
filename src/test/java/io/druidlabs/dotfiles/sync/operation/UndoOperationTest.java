@@ -855,6 +855,11 @@ class UndoOperationTest {
 
                 lockFolder(appFolder);
             }
+
+            @Override
+            public Path copyAside(String suffix) throws IOException {
+                return files.copyAside(suffix);
+            }
         };
 
         UndoOperation lockingUndo = new UndoOperation(() -> store, thenLock, new BackupStore(backupDir), syncFile);

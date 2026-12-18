@@ -14,15 +14,19 @@ import io.druidlabs.dotfiles.backup.BackupStore;
 import io.druidlabs.dotfiles.constants.FilePaths;
 import io.druidlabs.dotfiles.sync.RemoteStore;
 import io.druidlabs.dotfiles.sync.SyncProvider;
+import io.druidlabs.dotfiles.sync.exceptions.RemoteUnreadableException;
+import io.druidlabs.dotfiles.sync.exceptions.SyncException;
 import io.druidlabs.dotfiles.sync.state.SyncSnapshot;
 import io.druidlabs.dotfiles.transformer.HashHandler;
 
 /**
  * Works out the sync state for {@code status}, without writing anything: {@link #local} compares this machine's
- * dotfiles with the record of the last sync, offline. Nothing here talks to the user: what it finds comes back for
- * the command to word.
+ * dotfiles with the record of the last sync, offline, and {@link #remote} fetches the provider's save file once and
+ * compares all three, the way push and pull do ({@link SyncComparison}). Nothing here talks to the user: what it finds
+ * comes back for the command to word.
  * <p>
- * The {@code .sync} file is passed in, so tests run it against a temporary folder, never the real app folder.
+ * The store and the {@code .sync} file are passed in, so tests run it against a fake store and a temporary folder,
+ * never the real app folder.
  */
 public final class SyncStatusCheck {
 
@@ -33,7 +37,13 @@ public final class SyncStatusCheck {
     private static final String NEXT_SYNC = "the next push or pull";
 
     /**
-     * The store whose provider the record has to match.
+     * The operation's name for the messages shared with push and pull, as in "Fix or delete the save file on Google
+     * Drive, then check again".
+     */
+    private static final String OPERATION = "check";
+
+    /**
+     * The store whose provider the record has to match, and which {@link #remote} fetches from.
      */
     private final RemoteStore remoteStore;
 
@@ -45,7 +55,7 @@ public final class SyncStatusCheck {
     /**
      * Creates a check that reads the given {@code .sync} file, such as one in a test's temporary folder.
      *
-     * @param remoteStore  the store for the provider set now. Only its provider is used.
+     * @param remoteStore  the store for the provider set now. {@link #local} only uses its provider.
      * @param snapshotPath the {@code .sync} file. It doesn't need to exist.
      */
     public SyncStatusCheck(@NotNull RemoteStore remoteStore, @NotNull Path snapshotPath) {
@@ -103,5 +113,41 @@ public final class SyncStatusCheck {
         boolean unchanged = HashHandler.hashDotfiles(localDotfiles).equals(snapshot.hash());
 
         return new LocalSyncStatus(unchanged ? LocalSyncState.UNCHANGED : LocalSyncState.CHANGED, null);
+    }
+
+    /**
+     * Fetches the provider's save file once and compares it with this machine's dotfiles and the record of the last
+     * sync, the way push and pull do, so the state is the one either would see now. Writes nothing, not even when both
+     * sides already match without that being recorded, and never uploads.
+     * <p>
+     * A {@code .sync} that can't be read counts as no record here, as it does for push and pull, without a warning:
+     * {@link #local} already reports it.
+     *
+     * @param localDotfiles this machine's dotfiles.
+     * @return what was found.
+     * @throws IllegalArgumentException  if {@code localDotfiles} is {@code null}.
+     * @throws JsonProcessingException   if the local dotfiles can't be serialised to be hashed.
+     * @throws RemoteUnreadableException if the provider's save file exists but can't be read as dotfiles. Its message
+     *                                   never includes the file's contents, which may hold secrets.
+     * @throws SyncException             if the save file can't be fetched, such as when offline or logged out.
+     */
+    public @NotNull RemoteSyncStatus remote(@NotNull Set<Dotfile> localDotfiles) throws JsonProcessingException,
+            SyncException {
+        //noinspection ConstantValue
+        if (localDotfiles == null) {
+            throw new IllegalArgumentException("Local dotfiles are required to check the sync status");
+        }
+
+        String localDotfilesHash = HashHandler.hashDotfiles(localDotfiles);
+
+        SyncComparison comparison = SyncComparison.compare(remoteStore, recorder, localDotfiles, localDotfilesHash,
+                OPERATION);
+
+        Set<Dotfile> remoteDotfiles = comparison.remoteDotfiles();
+
+        boolean remoteEmpty = remoteDotfiles != null && remoteDotfiles.isEmpty();
+
+        return new RemoteSyncStatus(comparison.syncState(), comparison.differences(), localDotfiles.isEmpty(),
+                remoteEmpty);
     }
 }

@@ -1,11 +1,15 @@
 package io.druidlabs.dotfiles.sync.operation;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,15 +36,20 @@ import io.druidlabs.dotfiles.backup.BackupStore;
 import io.druidlabs.dotfiles.persistence.JsonPersistence;
 import io.druidlabs.dotfiles.persistence.SyncSnapshotIO;
 import io.druidlabs.dotfiles.sync.InMemoryRemoteStore;
+import io.druidlabs.dotfiles.sync.exceptions.RemoteUnreadableException;
+import io.druidlabs.dotfiles.sync.exceptions.SyncException;
+import io.druidlabs.dotfiles.sync.state.SyncState;
 import io.druidlabs.dotfiles.sync.state.SyncSnapshot;
 import io.druidlabs.dotfiles.transformer.HashHandler;
 import io.druidlabs.dotfiles.transformer.JsonHandler;
 
 /**
- * Checks the offline half of {@code status} against a temporary app folder. Each starting point is made by the real
- * {@link PushOperation} and {@link PullOperation}, so the {@code .sync} read is the one they really write, then changed
- * the ways a real machine changes it: dotfiles edited, added, removed or moved, {@code .sync} cut off, hand-edited,
- * taken with another provider or written by a newer build. The check must never write anything.
+ * Checks {@code status}'s two halves against {@link InMemoryRemoteStore} and a temporary app folder. Each starting
+ * point is made by the real {@link PushOperation} and {@link PullOperation}, so the {@code .sync} read is the one they
+ * really write, then changed the ways real machines change it: dotfiles edited, added, removed or moved, {@code .sync}
+ * cut off, hand-edited, taken with another provider or written by a newer build, and the remote changed, emptied,
+ * reformatted, broken or binned from another machine or a phone. A check must never write anything, locally or
+ * remotely, and the remote check must find the state a push or pull would find at that moment.
  */
 class SyncStatusCheckTest {
 
@@ -84,6 +93,21 @@ class SyncStatusCheckTest {
 
     private static Dotfile gitconfig() {
         return new Dotfile("gitconfig", "[user]\n\tname = Andrew\n", "~", ".gitconfig");
+    }
+
+    private static Dotfile editedVimrc() {
+        return new Dotfile("vimrc", "set number\nset relativenumber\n", "~", ".vimrc");
+    }
+
+    /**
+     * The dotfiles after a change: vimrc edited and gitconfig added, on this machine or another.
+     */
+    private static Set<Dotfile> changed() {
+        return Set.of(bashrc(), editedVimrc(), gitconfig());
+    }
+
+    private static String canonical(Set<Dotfile> dotfiles) throws JsonProcessingException {
+        return JsonHandler.canonicalSerialiseToJsonString(dotfiles);
     }
 
     private static Set<Dotfile> dotfiles() {
@@ -318,5 +342,224 @@ class SyncStatusCheckTest {
     void local_withNoDotfilesGiven_shouldThrow() {
         //noinspection DataFlowIssue
         assertThrows(IllegalArgumentException.class, () -> check.local(null));
+    }
+
+    /**
+     * Checks the remote side, failing unless it fetched exactly once and wrote nothing, here or on the remote, and
+     * unless a push and a pull prepared right after it find the same state.
+     */
+    private RemoteSyncStatus checkRemote(Set<Dotfile> local) throws Exception {
+        Map<Path, String> before = appFolderContents();
+
+        int fetches = store.getFetchCount();
+
+        List<String> uploads = new ArrayList<>(store.getUploads());
+
+        List<String> trashed = new ArrayList<>(store.getTrashed());
+
+        RemoteSyncStatus status = check.remote(local);
+
+        assertEquals(fetches + 1, store.getFetchCount(), "The check didn't fetch exactly once");
+
+        assertEquals(before, appFolderContents(), "The check wrote something");
+        assertEquals(uploads, store.getUploads(), "The check uploaded something");
+        assertEquals(trashed, store.getTrashed(), "The check binned the save file");
+
+        PushOperation push = new PushOperation(store, new BackupStore(backupDir), syncFile, CLOCK);
+
+        PullOperation pull = new PullOperation(store, new JsonPersistence(filesPath), new BackupStore(backupDir),
+                syncFile, CLOCK);
+
+        assertEquals(push.prepare(local).getSyncState(), status.state(), "A push would see another state");
+        assertEquals(pull.prepare(local).getSyncState(), status.state(), "A pull would see another state");
+
+        return status;
+    }
+
+    @Test
+    void remote_afterAPush_shouldBeInSync() throws Exception {
+        push(dotfiles());
+
+        RemoteSyncStatus status = checkRemote(dotfiles());
+
+        assertEquals(SyncState.IN_SYNC, status.state());
+        assertTrue(status.differences().getOnlyLocal().isEmpty());
+        assertTrue(status.differences().getOnlyRemote().isEmpty());
+        assertTrue(status.differences().getChanged().isEmpty());
+        assertFalse(status.localEmpty());
+        assertFalse(status.remoteEmpty());
+    }
+
+    @Test
+    void remote_afterAPull_shouldBeInSync() throws Exception {
+        store.setRemote(canonical(changed()));
+
+        Set<Dotfile> pulled = pull(dotfiles());
+
+        assertEquals(SyncState.IN_SYNC, checkRemote(pulled).state());
+    }
+
+    @Test
+    void remote_afterAChangeHere_shouldBeLocalChanged_withWhatDiffers() throws Exception {
+        push(dotfiles());
+
+        RemoteSyncStatus status = checkRemote(changed());
+
+        assertEquals(SyncState.LOCAL_CHANGED, status.state());
+        assertEquals(List.of("gitconfig"), status.differences().getOnlyLocal());
+        assertEquals(List.of("vimrc"), status.differences().getChanged());
+    }
+
+    @Test
+    void remote_afterAnotherMachinePushed_shouldBeRemoteChanged() throws Exception {
+        push(dotfiles());
+
+        store.setRemote(canonical(changed()));
+
+        RemoteSyncStatus status = checkRemote(dotfiles());
+
+        assertEquals(SyncState.REMOTE_CHANGED, status.state());
+        assertEquals(List.of("gitconfig"), status.differences().getOnlyRemote());
+    }
+
+    @Test
+    void remote_whenBothSidesChanged_shouldBeBothChanged() throws Exception {
+        push(dotfiles());
+
+        store.setRemote(canonical(Set.of(bashrc(), editedVimrc())));
+
+        assertEquals(SyncState.BOTH_CHANGED, checkRemote(setOf(bashrc(), vimrc(), gitconfig())).state());
+    }
+
+    @Test
+    void remote_onANewMachine_shouldBeAFirstSync() throws Exception {
+        store.setRemote(canonical(changed()));
+
+        assertEquals(SyncState.FIRST_SYNC, checkRemote(dotfiles()).state());
+
+        //A machine with nothing saved yet: push refuses an empty set, so status mustn't suggest one
+        RemoteSyncStatus empty = checkRemote(Set.of());
+
+        assertEquals(SyncState.FIRST_SYNC, empty.state());
+        assertTrue(empty.localEmpty());
+        assertFalse(empty.remoteEmpty());
+    }
+
+    @Test
+    void remote_withNoSaveFile_shouldBeNoRemote_onAFreshAccountAndAfterTheFileWasBinned() throws Exception {
+        assertEquals(SyncState.NO_REMOTE, checkRemote(dotfiles()).state());
+
+        push(dotfiles());
+
+        store.trash();
+
+        RemoteSyncStatus status = checkRemote(dotfiles());
+
+        assertEquals(SyncState.NO_REMOTE, status.state());
+        assertFalse(status.remoteEmpty(), "No file isn't an empty file");
+    }
+
+    @Test
+    void remote_whenBothMatchWithoutARecord_shouldBeAnUnrecordedMatch_andLeaveItUnrecorded() throws Exception {
+        //A second machine set up by hand with the same dotfiles, never synced
+        store.setRemote(canonical(dotfiles()));
+
+        assertEquals(SyncState.UNRECORDED_MATCH, checkRemote(dotfiles()).state());
+
+        assertTrue(Files.notExists(syncFile), "Recording the match is push's or pull's job");
+    }
+
+    @Test
+    void remote_withADamagedSyncRecord_shouldCompareAsIfThereWereNone() throws Exception {
+        push(dotfiles());
+
+        Files.writeString(syncFile, "{\"providerId\":");
+
+        assertEquals(SyncState.UNRECORDED_MATCH, checkRemote(dotfiles()).state());
+        assertEquals(SyncState.FIRST_SYNC, checkRemote(changed()).state());
+    }
+
+    @Test
+    void remote_withTheSaveFileEmptiedElsewhere_shouldSaySo() throws Exception {
+        push(dotfiles());
+
+        //Every entry deleted from the save file on another machine or a phone
+        store.setRemote("[]");
+
+        RemoteSyncStatus status = checkRemote(dotfiles());
+
+        assertEquals(SyncState.REMOTE_CHANGED, status.state());
+        assertTrue(status.remoteEmpty());
+        assertEquals(List.of("bashrc", "vimrc"), status.differences().getOnlyLocal());
+    }
+
+    @Test
+    void remote_withEveryDotfileRemovedHere_shouldBeLocalChanged_andSaySoHereIsEmpty() throws Exception {
+        push(dotfiles());
+
+        RemoteSyncStatus status = checkRemote(Set.of());
+
+        assertEquals(SyncState.LOCAL_CHANGED, status.state());
+        assertTrue(status.localEmpty());
+        assertEquals(List.of("bashrc", "vimrc"), status.differences().getOnlyRemote());
+    }
+
+    @Test
+    void remote_withTheSaveFileReformattedByHand_shouldStillBeInSync() throws Exception {
+        push(dotfiles());
+
+        //The same dotfiles in another order and layout, as an editor on a phone might save them
+        store.setRemote("""
+                [
+                  {
+                    "filename": ".vimrc",
+                    "filePath": "~",
+                    "fileContents": "set number\\n",
+                    "key": "vimrc"
+                  },
+                  {
+                    "key": "bashrc",
+                    "fileContents": "alias ll='ls -l'\\n",
+                    "filePath": "~",
+                    "filename": ".bashrc"
+                  }
+                ]
+                """);
+
+        assertEquals(SyncState.IN_SYNC, checkRemote(dotfiles()).state());
+    }
+
+    @Test
+    void remote_withABrokenSaveFile_shouldThrow_withoutQuotingIt() throws Exception {
+        push(dotfiles());
+
+        //A hand edit that lost a value's quotes: Jackson's own message would quote the password
+        store.setRemote("[{\"key\":\"netrc\",\"fileContents\":hunter2,\"filePath\":\"~\",\"filename\":\".netrc\"}]");
+
+        Map<Path, String> before = appFolderContents();
+
+        RemoteUnreadableException e = assertThrows(RemoteUnreadableException.class, () -> check.remote(dotfiles()));
+
+        assertFalse(e.getMessage().contains("hunter2"), e.getMessage());
+        assertTrue(e.getMessage().endsWith("then check again"), e.getMessage());
+
+        assertEquals(before, appFolderContents());
+    }
+
+    @Test
+    void remote_whenTheFetchFails_shouldPassTheFailureOnAsItIs() throws Exception {
+        push(dotfiles());
+
+        SyncException offline = new SyncException("Failed to search Google Drive because you are offline");
+
+        store.failFetchWith(offline);
+
+        assertSame(offline, assertThrows(SyncException.class, () -> check.remote(dotfiles())));
+    }
+
+    @Test
+    void remote_withNoDotfilesGiven_shouldThrow() {
+        //noinspection DataFlowIssue
+        assertThrows(IllegalArgumentException.class, () -> check.remote(null));
     }
 }

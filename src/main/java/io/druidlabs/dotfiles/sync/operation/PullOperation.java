@@ -18,6 +18,7 @@ import io.druidlabs.dotfiles.backup.BackupStore;
 import io.druidlabs.dotfiles.backup.SyncOperation;
 import io.druidlabs.dotfiles.backup.UndoRecord;
 import io.druidlabs.dotfiles.constants.FilePaths;
+import io.druidlabs.dotfiles.constants.Names;
 import io.druidlabs.dotfiles.persistence.JsonPersistence;
 import io.druidlabs.dotfiles.persistence.Persistence;
 import io.druidlabs.dotfiles.sync.FetchResult;
@@ -405,7 +406,7 @@ public final class PullOperation {
 
         try {
             for (int number = 1; number <= MAX_COPIES_PER_SECOND; number++) {
-                String suffix = ".broken-" + time + (number == 1 ? "" : "-" + number);
+                String suffix = Names.BROKEN_COPY_SUFFIX + time + (number == 1 ? "" : "-" + number);
 
                 try {
                     return persistence.copyAside(suffix);
@@ -415,7 +416,7 @@ public final class PullOperation {
                 }
             }
 
-            throw new FileAlreadyExistsException(".broken-" + time);
+            throw new FileAlreadyExistsException(Names.BROKEN_COPY_SUFFIX + time);
 
         } catch (IOException e) {
             String message = ExceptionUtil.describeIOFailure(e,

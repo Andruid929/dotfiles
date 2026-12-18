@@ -18,6 +18,7 @@ import java.nio.file.FileStore;
 import java.nio.file.FileSystem;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -37,6 +38,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Stream;
 
+import io.druidlabs.dotfiles.constants.Names;
 import io.druidlabs.dotfiles.util.LoggerUtil;
 
 /**
@@ -249,6 +251,26 @@ public final class IOTasks {
             }
 
             throw e;
+        }
+    }
+
+    /**
+     * Finds the copies {@code pull --force} kept of a broken save file: the regular files beside it named like it
+     * plus {@link Names#BROKEN_COPY_SUFFIX}. A link or folder with such a name isn't one, since only regular files are
+     * ever made, so deleting what this returns never follows a link out of the folder.
+     *
+     * @param saveFile the save file.
+     * @return the copies, sorted by name, so oldest first; empty if there are none. The list is unmodifiable.
+     * @throws IOException if the save file's folder can't be read.
+     */
+    public static @NotNull @Unmodifiable List<Path> brokenCopiesOf(@NotNull Path saveFile) throws IOException {
+        String prefix = saveFile.getFileName() + Names.BROKEN_COPY_SUFFIX;
+
+        try (Stream<Path> files = Files.list(saveFile.toAbsolutePath().getParent())) {
+            return files.filter(file -> file.getFileName().toString().startsWith(prefix))
+                    .filter(file -> Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS))
+                    .sorted()
+                    .toList();
         }
     }
 

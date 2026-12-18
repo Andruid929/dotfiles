@@ -101,6 +101,51 @@ class IOTasksTest {
      * characters is two or three bytes in UTF-8; decoded a byte at a time, {@code é} came out as {@code Ã©}.
      */
     @Test
+    void brokenCopiesOf_shouldFindOnlyTheCopiesPullKept_oldestFirst() throws IOException {
+        Path saveFile = folder.resolve(".files");
+
+        Files.writeString(saveFile, "[]");
+
+        //Two restores, the second within the same second as a third
+        Path first = Files.writeString(folder.resolve(".files.broken-20261215-213000"), "[{\"key\":");
+        Path third = Files.writeString(folder.resolve(".files.broken-20261218-101500-2"), "<<<<<<< HEAD");
+        Path second = Files.writeString(folder.resolve(".files.broken-20261218-101500"), "[{\"key\":");
+
+        //Everything else an app folder holds, and names that only look close
+        Files.writeString(folder.resolve(".files.tmp"), "[]");
+        Files.writeString(folder.resolve(".sync"), "{}");
+        Files.writeString(folder.resolve(".sync.broken-20261218-101500"), "{}");
+        Files.writeString(folder.resolve(".files.broken"), "[]");
+        Files.writeString(folder.resolve("files.broken-20261218-101500"), "[]");
+        Files.createDirectories(folder.resolve("backups"));
+        Files.createDirectories(folder.resolve(".files.broken-20261218-120000"));
+
+        assertEquals(List.of(first, second, third), IOTasks.brokenCopiesOf(saveFile));
+    }
+
+    @Test
+    void brokenCopiesOf_withNone_shouldBeEmpty() throws IOException {
+        Path saveFile = folder.resolve(".files");
+
+        Files.writeString(saveFile, "[]");
+
+        assertEquals(List.of(), IOTasks.brokenCopiesOf(saveFile));
+    }
+
+    @Test
+    void brokenCopiesOf_shouldLeaveOutALinkNamedLikeACopy() throws IOException {
+        Path saveFile = folder.resolve(".files");
+
+        Files.writeString(saveFile, "[]");
+
+        Path elsewhere = Files.writeString(folder.resolve("repo-files.json"), "[]");
+
+        createLink(folder.resolve(".files.broken-20261218-101500"), elsewhere);
+
+        assertEquals(List.of(), IOTasks.brokenCopiesOf(saveFile), "Deleting it must never reach the file it points to");
+    }
+
+    @Test
     void readLastLines_ofLogWithNonAsciiText_shouldKeepEveryCharacter() throws IOException {
         Path log = Files.writeString(folder.resolve("events.log"), """
                 2026-12-11 15:00:00 [main] INFO  SaveCommand - Successfully added new file with key 'vimrc'

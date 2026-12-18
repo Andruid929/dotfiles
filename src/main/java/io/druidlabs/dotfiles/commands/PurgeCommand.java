@@ -2,11 +2,14 @@ package io.druidlabs.dotfiles.commands;
 
 import static io.github.andruid929.leutils.stringutil.StringFormatter.interpolate;
 
+import org.jetbrains.annotations.NotNull;
+
 import java.io.IOException;
 import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.util.List;
 
 import io.druidlabs.dotfiles.Worker;
 import io.druidlabs.dotfiles.constants.FilePaths;
@@ -58,6 +61,20 @@ public final class PurgeCommand extends CommandAction {
             return purgeEverything();
         }
 
+        List<Path> brokenCopies = List.of();
+
+        if (!excludeSave) {
+            try {
+                brokenCopies = IOTasks.brokenCopiesOf(FilePaths.SAVE_FILE);
+
+            } catch (IOException e) {
+                notifyAndLogFailureWithException(interpolate("Unable to read the app folder '{}'",
+                        FilePaths.APP_FOLDER_DIR), e);
+
+                return ExitCode.SOFTWARE;
+            }
+        }
+
         UserNotification.notify("I will purge:");
 
         if (!excludeLog) {
@@ -74,6 +91,10 @@ public final class PurgeCommand extends CommandAction {
             if (Files.exists(FilePaths.BACKUPS_DIR)) {
                 UserNotification.notify("Sync backups");
             }
+
+            if (!brokenCopies.isEmpty()) {
+                UserNotification.notify("Copies of a broken save file ({})", brokenCopies.size());
+            }
         }
 
         UserNotification.notify("");
@@ -88,7 +109,7 @@ public final class PurgeCommand extends CommandAction {
         boolean failed = false;
 
         if (!excludeSave) {
-            failed = !purgeSaveFile();
+            failed = !purgeSaveFile(brokenCopies);
         }
 
         if (!excludeLog) {
@@ -116,13 +137,15 @@ public final class PurgeCommand extends CommandAction {
     }
 
     /**
-     * Deletes the sync snapshot and backups, then the save file. The sync data goes first, and a failure there keeps
-     * the save file: an empty save file beside a stale snapshot would make the next push upload nothing over the
-     * remote copy, while a save file with no snapshot is only a first sync.
+     * Deletes the sync snapshot and backups, then the save file, then the copies {@code pull --force} kept of a broken
+     * one. The sync data goes first, and a failure there keeps the save file: an empty save file beside a stale
+     * snapshot would make the next push upload nothing over the remote copy, while a save file with no snapshot is
+     * only a first sync. The copies are only old dotfiles, so they come last and keep nothing else.
      *
+     * @param brokenCopies the copies of a broken save file, as listed in the prompt.
      * @return whether everything was deleted. A failure has already been reported.
      */
-    private boolean purgeSaveFile() {
+    private boolean purgeSaveFile(@NotNull List<Path> brokenCopies) {
         try {
             deleteSyncData();
 
@@ -145,9 +168,11 @@ public final class PurgeCommand extends CommandAction {
 
             deleteLeftoverTempFile(FilePaths.SAVE_FILE);
 
+            boolean copiesDeleted = deleteBrokenCopies(brokenCopies);
+
             notifyOfLeftoverLogin();
 
-            return true;
+            return copiesDeleted;
 
         } catch (IOException e) {
             if (e instanceof NoSuchFileException nsfe) {
@@ -160,6 +185,36 @@ public final class PurgeCommand extends CommandAction {
 
             return false;
         }
+    }
+
+    /**
+     * Deletes the copies of a broken save file, stopping at the first that can't be deleted.
+     *
+     * @param brokenCopies the copies to delete.
+     * @return whether every copy was deleted. A failure has already been reported.
+     */
+    private boolean deleteBrokenCopies(@NotNull List<Path> brokenCopies) {
+        if (brokenCopies.isEmpty()) {
+            return true;
+        }
+
+        try {
+            for (Path copy : brokenCopies) {
+                Files.deleteIfExists(copy);
+            }
+
+        } catch (IOException e) {
+            notifyAndLogDeleteFailure(e);
+
+            return false;
+        }
+
+        int count = brokenCopies.size();
+
+        UserNotification.notify("Successfully deleted {} {} of a broken save file", count,
+                (count == 1) ? "copy" : "copies");
+
+        return true;
     }
 
     /**

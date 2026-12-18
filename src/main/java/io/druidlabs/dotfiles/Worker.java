@@ -15,6 +15,7 @@ import java.util.HashSet;
 import java.util.Set;
 
 import io.druidlabs.dotfiles.config.Configuration;
+import io.druidlabs.dotfiles.constants.FilePaths;
 import io.druidlabs.dotfiles.io.IOTasks;
 import io.druidlabs.dotfiles.persistence.JsonPersistence;
 import io.druidlabs.dotfiles.persistence.Persistence;
@@ -51,6 +52,11 @@ public final class Worker {
      */
     private static Configuration configuration;
 
+    /**
+     * Why the save file's contents couldn't be loaded, or {@code null} if they could. Set by {@link #start()}.
+     */
+    private static @Nullable String brokenSaveFileMessage;
+
     private Worker() {
     }
 
@@ -85,43 +91,24 @@ public final class Worker {
 
     /**
      * Loads the configs, creates any missing app files and loads the saved dotfiles. If the files can't be created or
-     * the dotfiles can't be loaded, reports it and exits rather than running with an empty set.
+     * the save file can't be read, reports it and exits rather than running with an empty set. A save file whose
+     * contents are broken (it doesn't parse, or isn't UTF-8) is recorded instead, with saving disabled so nothing can
+     * write over it, for {@code Main} to stop every command that would use the dotfiles ({@link #isSaveFileBroken()}).
      */
     public static void start() {
-        Set<Dotfile> savedDotfiles = new HashSet<>();
-
         configuration = Configuration.createInstance();
 
         try {
             IOTasks.validateAppPaths();
 
-            savedDotfiles = persistence.load();
-
         } catch (IOException ioe) {
             String message;
 
             if (ioe instanceof FileSystemException fse) {
-
                 String reason = ExceptionUtil.getFileSystemExceptionReason(fse);
 
-                String failedFile = fse.getFile();
-
-                if (failedFile != null) {
-                    message = interpolate("Unable to create '{}' because {}. Exiting", failedFile, reason.toLowerCase());
-
-                } else {
-                    message = reason;
-                }
-
-                UserNotification.notifyFailure(message);
-
-                System.exit(CommandLine.ExitCode.SOFTWARE);
-
-            } else if (ioe instanceof JsonProcessingException jpe) {
-                String reason = ExceptionUtil.describeParseFailure(jpe);
-
-                message = (reason == null) ? "Failed to process saved dotfiles"
-                        : interpolate("Failed to process saved dotfiles. {}", reason);
+                message = (fse.getFile() == null) ? reason
+                        : interpolate("Unable to create '{}' because {}. Exiting", fse.getFile(), reason.toLowerCase());
 
             } else {
                 message = "Error occurred initialising program";
@@ -134,7 +121,28 @@ public final class Worker {
             System.exit(CommandLine.ExitCode.SOFTWARE);
         }
 
-        loadedDotFilesSet.addAll(savedDotfiles);
+        try {
+            loadedDotFilesSet.addAll(persistence.load());
+
+        } catch (IOException e) {
+            String broken = BrokenSaveFile.describeContents(e);
+
+            if (broken == null) {
+                String message = BrokenSaveFile.describeUnreadable(FilePaths.SAVE_FILE, e);
+
+                UserNotification.notifyFailure(message);
+
+                logger.error(message, e);
+
+                System.exit(CommandLine.ExitCode.SOFTWARE);
+            }
+
+            brokenSaveFileMessage = broken;
+
+            disableSaving();
+
+            logger.error(broken, e);
+        }
     }
 
     /**
@@ -192,6 +200,22 @@ public final class Worker {
      */
     public static Set<Dotfile> getLoadedDotfilesSet() {
         return loadedDotFilesSet;
+    }
+
+    /**
+     * @return {@code true} if {@link #start()} found the save file's contents broken, in which case the set is empty
+     * and saving is disabled.
+     */
+    public static boolean isSaveFileBroken() {
+        return brokenSaveFileMessage != null;
+    }
+
+    /**
+     * @return why the save file's contents couldn't be loaded, such as "Failed to process saved dotfiles. Check near
+     * line 5, column 5", or {@code null} if they could.
+     */
+    public static @Nullable String getBrokenSaveFileMessage() {
+        return brokenSaveFileMessage;
     }
 
     /**

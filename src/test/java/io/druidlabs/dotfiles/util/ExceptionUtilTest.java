@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonMappingException;
 
 import org.junit.jupiter.api.Test;
 
@@ -92,10 +93,35 @@ class ExceptionUtilTest {
     }
 
     @Test
-    void describeParseFailure_withNoPositionAndNothingOfItsOwn_shouldBeNull() {
-        //An empty entry is found after parsing, so Jackson gives no position
+    void describeParseFailure_forAnEntryDeletedDownToNull_shouldNameIt() {
+        String jsonString = """
+                [{"key": "vimrc", "fileContents": "set number", "filePath": "~", "filename": ".vimrc"},
+                 null,
+                 {"key": "bashrc", "fileContents": "alias ll='ls -l'", "filePath": "~", "filename": ".bashrc"}]
+                """;
+
         JsonProcessingException e = assertThrows(JsonProcessingException.class,
-                () -> JsonHandler.deserialiseToSet("[null]"));
+                () -> JsonHandler.deserialiseToSet(jsonString));
+
+        assertEquals("Entry 2 is null", ExceptionUtil.describeParseFailure(e));
+    }
+
+    @Test
+    void describeParseFailure_forSeveralNullEntries_shouldNameEach() {
+        String jsonString = """
+                [null, {"key": "vimrc", "fileContents": "set number", "filePath": "~", "filename": ".vimrc"}, null]
+                """;
+
+        JsonProcessingException e = assertThrows(JsonProcessingException.class,
+                () -> JsonHandler.deserialiseToSet(jsonString));
+
+        assertEquals("Entries 1, 3 are null", ExceptionUtil.describeParseFailure(e));
+    }
+
+    @Test
+    void describeParseFailure_withNoPositionAndNothingOfItsOwn_shouldBeNull() {
+        //Nothing reading a save file throws one of these now, but a Jackson failure with no location could
+        JsonProcessingException e = new JsonMappingException(null, "Something Jackson found");
 
         assertNull(ExceptionUtil.describeParseFailure(e));
     }

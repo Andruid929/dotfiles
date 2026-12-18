@@ -19,6 +19,7 @@ import java.nio.file.NotDirectoryException;
 
 import io.druidlabs.dotfiles.exceptions.BlankValueException;
 import io.druidlabs.dotfiles.exceptions.DuplicateKeysException;
+import io.druidlabs.dotfiles.exceptions.NullEntriesException;
 import io.druidlabs.dotfiles.transformer.JsonHandler;
 
 /**
@@ -72,12 +73,14 @@ public final class ExceptionUtil {
      * edit, say). Only messages this program writes are used, with the line and column Jackson reports.
      *
      * @param e the failure from {@link JsonHandler#deserialiseToSet(String)}.
-     * @return the duplicate keys ("Duplicate key: vimrc"), a missing or blank value with where it is ("File contents
-     * are required (near line 6, column 3)"), or where the JSON breaks ("Check near line 5, column 5"); {@code null} if
-     * Jackson gave no position and there's no message of this program's own to show.
+     * @return the duplicate keys ("Duplicate key: vimrc"), the entries that are {@code null} ("Entry 2 is null"), a
+     * missing or blank value with where it is ("File contents are required (near line 6, column 3)"), or where the
+     * JSON breaks ("Check near line 5, column 5"); {@code null} if Jackson gave no position and there's no message of
+     * this program's own to show.
      */
     public static @Nullable String describeParseFailure(@NotNull JsonProcessingException e) {
-        if (e instanceof DuplicateKeysException) {
+        //Both are found after parsing, so they have no position, and their messages are this program's own
+        if (e instanceof DuplicateKeysException || e instanceof NullEntriesException) {
             return e.getMessage();
         }
 

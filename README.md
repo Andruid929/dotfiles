@@ -47,7 +47,7 @@ afterwards, then check it works with `dotfiles --version`.
 | `save -k <key> -f <file>` | Save a file under a new key |
 | `list` | List every saved dotfile |
 | `view <key>` | Show where a dotfile belongs and what's in it |
-| `place <key> [-p <path>] [-f]` | Write a dotfile back to disk. `-p` places it somewhere else (end the path with `#` to keep the saved filename in that folder), `-f` creates missing folders |
+| `place <key> [-p <path>] [-c]` | Write a dotfile back to disk. `-p` places it somewhere else (a folder, `.` included, keeps the saved filename), `-c` (`--create-folders`) creates missing folders |
 | `update <key> [-k <new key>] [-p <new path>] [-d]` | Re-read the file into the saved copy, rename it or change where it belongs. `-d` changes the key or path without reading |
 | `remove <key>` | Forget a dotfile. The file on disk is left alone |
 | `config [-s <key:value>] [-r <key\|all>]` | List, set or reset dotfiles' settings |

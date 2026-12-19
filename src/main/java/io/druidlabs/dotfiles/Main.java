@@ -100,7 +100,10 @@ public class Main implements Runnable {
 
             exitCode = commandLine.execute(args);
 
-            Worker.dismiss();
+            //A save that failed lost the command's changes, so the run failed whatever the command returned
+            if (!Worker.dismiss()) {
+                exitCode = ExitCode.SOFTWARE;
+            }
 
         } catch (Exception e) {
             exitCode = ExitCode.SOFTWARE;
@@ -163,6 +166,6 @@ public class Main implements Runnable {
      */
     @Override
     public void run() {
-        System.out.println("Missing action, run with -h to see help");
+        UserNotification.notify("Missing command action, run 'dotfiles --help' to see available actions");
     }
 }

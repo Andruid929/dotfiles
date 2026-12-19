@@ -11,12 +11,14 @@ import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.nio.file.FileSystemException;
+import java.nio.file.Files;
 import java.util.HashSet;
 import java.util.Set;
 
 import io.druidlabs.dotfiles.config.Configuration;
 import io.druidlabs.dotfiles.constants.FilePaths;
 import io.druidlabs.dotfiles.io.IOTasks;
+import io.druidlabs.dotfiles.persistence.DotfilesFingerprint;
 import io.druidlabs.dotfiles.persistence.JsonPersistence;
 import io.druidlabs.dotfiles.persistence.Persistence;
 import io.druidlabs.dotfiles.util.ExceptionUtil;
@@ -46,6 +48,12 @@ public final class Worker {
      * Whether {@link #dismiss()} saves, turned off by {@link #disableSaving()}.
      */
     private static boolean savingEnabled = true;
+
+    /**
+     * What the dotfiles held when {@link #start()} loaded them, so {@link #dismiss()} only saves when a command changed
+     * something. {@code null} until they've loaded, which never happens with saving on.
+     */
+    private static @Nullable DotfilesFingerprint loadedFingerprint;
 
     /**
      * The configs for this run, loaded by {@link #start()}.
@@ -124,6 +132,8 @@ public final class Worker {
         try {
             loadedDotFilesSet.addAll(persistence.load());
 
+            loadedFingerprint = DotfilesFingerprint.of(loadedDotFilesSet);
+
         } catch (IOException e) {
             String broken = BrokenSaveFile.describeContents(e);
 
@@ -146,32 +156,58 @@ public final class Worker {
     }
 
     /**
-     * Shuts down the worker and ensures all current dotfiles and configs are saved, unless saving was disabled.
+     * Shuts down the worker: saves the configs, and the dotfiles if a command changed them since {@link #start()}
+     * loaded them, unless saving was disabled. A run that changed nothing never writes the save file, so one the
+     * system won't let dotfiles replace (read-only on Windows) only stops the runs that change it.
+     *
+     * @return whether everything that needed saving was saved. A failure has already been reported, and the run's
+     * changes are lost, so the run must not exit {@code OK}.
      */
-    public static void dismiss() {
+    public static boolean dismiss() {
         if (!savingEnabled) {
-            return;
+            return true;
         }
 
         configuration.saveConfigs();
 
+        if (loadedFingerprint != null && loadedFingerprint.matches(loadedDotFilesSet)) {
+            return true;
+        }
+
         try {
             persistence.save(loadedDotFilesSet);
 
+            return true;
+
         } catch (IOException e) {
-            String message;
-
-            if (e instanceof JsonProcessingException) {
-                message = "Failed to process dotfiles for saving";
-
-            } else {
-                message = "Failed to save dotfiles";
-            }
+            String message = describeSaveFailure(e);
 
             UserNotification.notifyFailure(message);
 
             logger.error(message, e);
+
+            return false;
         }
+    }
+
+    /**
+     * @param e why the dotfiles couldn't be saved.
+     * @return the message for it, ending with what it means for this run.
+     */
+    private static @NotNull String describeSaveFailure(@NotNull IOException e) {
+        String lost = ", so this run's changes weren't saved";
+
+        if (e instanceof JsonProcessingException) {
+            return "Failed to process dotfiles for saving" + lost;
+        }
+
+        //Only reached after a failed save, since Linux replaces a read-only file anyway and Windows refuses to
+        if (Files.exists(FilePaths.SAVE_FILE) && !Files.isWritable(FilePaths.SAVE_FILE)) {
+            return interpolate("Failed to save dotfiles because '{}' is read-only{}", FilePaths.SAVE_FILE, lost);
+        }
+
+        return ExceptionUtil.describeIOFailure(e, "Failed to save dotfiles because {}" + lost,
+                "Failed to save dotfiles" + lost);
     }
 
     /**

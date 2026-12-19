@@ -161,7 +161,15 @@ class PullRestoreTest {
         return !Files.isWritable(folder);
     }
 
+    /**
+     * Gives write permission back after {@link #lockFolder}. It runs in {@code finally} blocks, so it must do nothing
+     * where there are no POSIX permissions (Windows): throwing there would hide the test's skip and fail it instead.
+     */
     private static void unlockFolder(Path folder) throws IOException {
+        if (!FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
+            return;
+        }
+
         Files.setPosixFilePermissions(folder, PosixFilePermissions.fromString("rwx------"));
     }
 

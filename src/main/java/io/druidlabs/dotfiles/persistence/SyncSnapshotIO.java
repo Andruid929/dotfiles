@@ -15,8 +15,16 @@ import io.druidlabs.dotfiles.io.IOTasks;
 import io.druidlabs.dotfiles.sync.state.SyncSnapshot;
 import io.druidlabs.dotfiles.transformer.JsonHandler;
 
+/**
+ * Reads and writes the sync snapshot, {@code .sync} ({@link SyncSnapshot}): the provider, the hash of the dotfiles at
+ * the last successful push or pull, and the undo record. It holds no state, so one instance can serve any path; the
+ * operations take theirs so tests can use a {@code @TempDir}.
+ */
 public final class SyncSnapshotIO {
 
+    /**
+     * Creates a reader and writer for sync snapshots. It holds nothing, since every method takes the path.
+     */
     public SyncSnapshotIO() {
     }
 
@@ -50,6 +58,15 @@ public final class SyncSnapshotIO {
         return Optional.of(snapshot);
     }
 
+    /**
+     * Saves the snapshot through {@link IOTasks#atomicSave(Path, String)}, so a crash mid-save leaves the old snapshot
+     * or the new one, never part of each.
+     *
+     * @param outputPath the {@code .sync} file. Its folder must exist.
+     * @param snapshot   the snapshot to save.
+     * @throws IOException if it couldn't be serialised or saved, including when the file is read-only. The file on
+     *                     disk is unchanged.
+     */
     public void saveSnapshot(@NotNull Path outputPath, @NotNull SyncSnapshot snapshot) throws IOException {
         String jsonString = JsonHandler.getMapper().writeValueAsString(snapshot);
 

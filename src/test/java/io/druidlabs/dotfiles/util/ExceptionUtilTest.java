@@ -10,6 +10,10 @@ import com.fasterxml.jackson.databind.JsonMappingException;
 
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
+import java.nio.file.AccessDeniedException;
+import java.nio.file.FileSystemException;
+
 import io.druidlabs.dotfiles.transformer.JsonHandler;
 
 class ExceptionUtilTest {
@@ -126,4 +130,30 @@ class ExceptionUtilTest {
         assertNull(ExceptionUtil.describeParseFailure(e));
     }
 
+    /**
+     * A save that failed because a folder was in the temporary file's place, which Java reports as a plain
+     * {@link FileSystemException} with the OS's reason: it used to read "because filesystem error".
+     */
+    @Test
+    void describeIOFailure_forAFileSystemFailureItDoesntRecognise_shouldUseTheFallback() {
+        var e = new FileSystemException("/home/me/Documents/dotfiles/.files.tmp", null, "Is a directory");
+
+        assertEquals("Failed to save dotfiles", ExceptionUtil.describeIOFailure(e, "Failed to save dotfiles because {}",
+                "Failed to save dotfiles"));
+        assertEquals("Filesystem error", ExceptionUtil.getFileSystemExceptionReason(e));
+    }
+
+    @Test
+    void describeIOFailure_forAFileSystemFailureItRecognises_shouldGiveTheReason() {
+        var e = new AccessDeniedException("/home/me/Documents/dotfiles/.files");
+
+        assertEquals("Failed to save dotfiles because access has been denied",
+                ExceptionUtil.describeIOFailure(e, "Failed to save dotfiles because {}", "Failed to save dotfiles"));
+    }
+
+    @Test
+    void describeIOFailure_forAnIOExceptionThatIsntAboutTheFileSystem_shouldUseTheFallback() {
+        assertEquals("Failed to save dotfiles", ExceptionUtil.describeIOFailure(new IOException("Disk quota exceeded"),
+                "Failed to save dotfiles because {}", "Failed to save dotfiles"));
+    }
 }

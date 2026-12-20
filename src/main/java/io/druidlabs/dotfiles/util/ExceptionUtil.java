@@ -16,6 +16,7 @@ import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.FileSystemException;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.NotDirectoryException;
+import java.util.Locale;
 
 import io.druidlabs.dotfiles.exceptions.BlankValueException;
 import io.druidlabs.dotfiles.exceptions.DuplicateKeysException;
@@ -35,34 +36,52 @@ public final class ExceptionUtil {
 
     /**
      * @param e the exception to describe.
-     * @return a short, capitalised reason for {@code e}, for user-facing messages.
+     * @return a short, capitalised reason for {@code e}, for user-facing messages, or {@code "Filesystem error"} for a
+     * kind of failure it doesn't recognise.
      */
     @Contract(pure = true)
     public static @NotNull String getFileSystemExceptionReason(@NotNull FileSystemException e) {
+        String reason = knownReason(e);
+
+        return (reason == null) ? "Filesystem error" : reason;
+    }
+
+    /**
+     * @param e the exception to describe.
+     * @return a short, capitalised reason for {@code e}, or {@code null} for a kind of failure this doesn't recognise.
+     * The OS's own reason is never used, since it can't be worded into a sentence and Windows translates it.
+     */
+    @Contract(pure = true)
+    private static @Nullable String knownReason(@NotNull FileSystemException e) {
         return switch (e) {
             case AccessDeniedException _ -> "Access has been denied";
             case DirectoryNotEmptyException _ -> "Folder is not empty";
             case FileAlreadyExistsException _ -> "File already exists";
             case NoSuchFileException _ -> "File does not exist";
             case NotDirectoryException _ -> "The program expected a folder";
-            default -> "Filesystem error";
+            default -> null;
         };
     }
 
     /**
      * Builds a user-facing message for an {@link IOException}, describing the reason when it is a
-     * {@link FileSystemException} and falling back otherwise.
+     * {@link FileSystemException} of a kind {@link #getFileSystemExceptionReason} recognises, and falling back
+     * otherwise, since "because filesystem error" says nothing and doesn't read as a sentence. The log keeps the full
+     * exception either way.
      *
      * @param e        the exception to describe.
      * @param template message template with a single {@code {}} placeholder for the lowercased reason,
      *                 used when {@code e} is a {@link FileSystemException}.
-     * @param fallback message used when {@code e} is not a {@link FileSystemException}.
+     * @param fallback message used when {@code e} is not a {@link FileSystemException}, or is one of a kind with no
+     *                 known reason.
      * @return the resulting message.
      */
     @Contract(pure = true)
     public static @NotNull String describeIOFailure(@NotNull IOException e, @NotNull String template, @NotNull String fallback) {
-        if (e instanceof FileSystemException fse) {
-            return interpolate(template, getFileSystemExceptionReason(fse).toLowerCase());
+        String reason = (e instanceof FileSystemException fse) ? knownReason(fse) : null;
+
+        if (reason != null) {
+            return interpolate(template, reason.toLowerCase(Locale.ROOT));
         }
 
         return fallback;

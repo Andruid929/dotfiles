@@ -35,9 +35,10 @@ public final class Worker {
     private static final Logger logger = LoggerFactory.getLogger(Worker.class);
 
     /**
-     * Ends every message about a failed save, saying what it means for the run.
+     * Ends every message about a failed save, saying what it means for the run. It points back at the command's own
+     * success message, which is printed before {@link #dismiss()} saves, so it's clear that didn't stick.
      */
-    private static final String CHANGES_LOST = ", so this run's changes weren't saved";
+    private static final String CHANGES_LOST = ", so nothing above was saved";
 
     /**
      * Where the dotfiles are loaded from by {@link #start()} and saved to by {@link #dismiss()}.

@@ -92,6 +92,14 @@ public final class UpdateCommand extends CommandAction {
         }
 
         if (pathString != null) {
+            //Checked on the typed text, since sanitise drops the separator and '~/missing/' would become a file
+            if (PathUtil.endsWithSeparator(pathString)) {
+                UserNotification.notifyFailure("Cannot use '{}' as the path of '{}' because it ends in a separator, "
+                        + "so it names a folder. Give -p the path of the file itself", pathString.strip(), key);
+
+                return ExitCode.USAGE;
+            }
+
             Path newPath = Path.of(sanitise(pathString));
 
             //-p names the file itself, so a folder would leave a dotfile 'place' can never put back

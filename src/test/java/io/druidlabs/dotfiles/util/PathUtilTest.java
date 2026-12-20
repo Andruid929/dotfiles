@@ -1,7 +1,9 @@
 package io.druidlabs.dotfiles.util;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -135,5 +137,37 @@ class PathUtilTest {
         String expected = String.join(File.separator, "name", "is", "andruid929");
 
         assertEquals(expected, PathUtil.expandPath("name/is\\andruid929"));
+    }
+
+    /**
+     * {@code place -p ~/missing/} meant a folder, but normalising dropped the slash, so it wrote a file named
+     * {@code missing}. Typed paths are checked before that.
+     */
+    @Test
+    void endsWithSeparator_withATrailingSlash_shouldNameAFolderOnEverySystem() {
+        assertTrue(PathUtil.endsWithSeparator("~/missing/", '/'));
+        assertTrue(PathUtil.endsWithSeparator("~/missing/", '\\'));
+        assertTrue(PathUtil.endsWithSeparator("C:/Users/me/out/", '\\'));
+        assertTrue(PathUtil.endsWithSeparator("/", '/'));
+    }
+
+    @Test
+    void endsWithSeparator_withATrailingBackslash_shouldNameAFolderOnlyOnWindows() {
+        assertTrue(PathUtil.endsWithSeparator("C:\\Users\\me\\out\\", '\\'));
+        //An ordinary filename character on Linux and macOS
+        assertFalse(PathUtil.endsWithSeparator("odd\\", '/'));
+    }
+
+    @Test
+    void endsWithSeparator_withSpacesAroundIt_shouldStillSeeTheSeparator() {
+        assertTrue(PathUtil.endsWithSeparator("  ~/out/  ", '/'));
+    }
+
+    @Test
+    void endsWithSeparator_withAFileOrTheCurrentFolder_shouldBeFalse() {
+        assertFalse(PathUtil.endsWithSeparator("~/out", '/'));
+        assertFalse(PathUtil.endsWithSeparator(".", '/'));
+        assertFalse(PathUtil.endsWithSeparator("init.vim", '\\'));
+        assertFalse(PathUtil.endsWithSeparator("   ", '/'));
     }
 }

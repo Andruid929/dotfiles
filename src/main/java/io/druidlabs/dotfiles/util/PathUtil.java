@@ -24,6 +24,40 @@ public final class PathUtil {
     }
 
     /**
+     * Whether a path as typed ends in a separator, which names a folder the way it does for {@code cp}. Normalising
+     * drops the separator, so this has to be asked of the typed text first.
+     *
+     * @param path        the path as typed. Surrounding whitespace is ignored.
+     * @param osSeparator the system's separator, {@link File#separatorChar}: on Windows {@code \} counts as well as
+     *                    {@code /}, while elsewhere only {@code /} does, since {@code \} is an ordinary filename
+     *                    character there. A parameter so both can be tested on either system.
+     * @return {@code true} if {@code path} ends in a separator.
+     */
+    @Contract(pure = true)
+    public static boolean endsWithSeparator(@NotNull String path, char osSeparator) {
+        String typed = path.strip();
+
+        if (typed.isEmpty()) {
+            return false;
+        }
+
+        char last = typed.charAt(typed.length() - 1);
+
+        return last == '/' || last == osSeparator;
+    }
+
+    /**
+     * {@link #endsWithSeparator(String, char)} for this system.
+     *
+     * @param path the path as typed.
+     * @return {@code true} if {@code path} ends in a separator on this system.
+     */
+    @Contract(pure = true)
+    public static boolean endsWithSeparator(@NotNull String path) {
+        return endsWithSeparator(path, File.separatorChar);
+    }
+
+    /**
      * Turns a path the user typed into a full path: trims it, expands a leading {@code ~}, resolves anything still
      * relative against {@code baseDir} and normalises it. Commands pass the current folder, so the file a command
      * reads is the file another command writes, whichever folder each is run from.

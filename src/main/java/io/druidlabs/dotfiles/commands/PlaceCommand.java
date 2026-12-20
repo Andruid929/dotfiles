@@ -10,6 +10,7 @@ import java.nio.file.Path;
 import io.druidlabs.dotfiles.Dotfile;
 import io.druidlabs.dotfiles.Worker;
 import io.druidlabs.dotfiles.util.ExceptionUtil;
+import io.druidlabs.dotfiles.util.PathUtil;
 import io.druidlabs.dotfiles.util.UserNotification;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.ExitCode;
@@ -159,8 +160,10 @@ public final class PlaceCommand extends CommandAction {
 
     /**
      * Works out where to place the file, the way {@code cp} treats its destination. Without {@code -p} it is the saved
-     * path. A {@code -p} naming an existing folder ({@code .} included) places the saved filename inside it; anything
-     * else is the path of the file itself. A relative path is resolved against the current folder.
+     * path. A {@code -p} naming an existing folder ({@code .} included), or ending in a separator, places the saved
+     * filename inside it; anything else is the path of the file itself. A relative path is resolved against the
+     * current folder. A {@code -p} ending in a separator that's a file, or a folder that's missing without {@code -c},
+     * is then refused by the checks on the file's folder, as {@code cp} refuses it.
      *
      * @param def the saved path.
      * @return the path to place the file at.
@@ -172,7 +175,8 @@ public final class PlaceCommand extends CommandAction {
 
         Path path = Path.of(sanitise(pathOverride));
 
-        if (Files.isDirectory(path)) {
+        //Checked on the typed text, since sanitise drops the separator: '~/missing/' would otherwise be a file
+        if (Files.isDirectory(path) || PathUtil.endsWithSeparator(pathOverride)) {
             return path.resolve(def.getFileName());
         }
 

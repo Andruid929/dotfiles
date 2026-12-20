@@ -4,7 +4,10 @@ A command-line tool that saves your config files under short keys and puts them 
 
 Save a file such as `.bashrc` once, and dotfiles keeps a copy of its contents along with where it came from. On a fresh
 install, or after a bad edit, put it back with one command. To keep several machines alike, push your saved dotfiles to
-your own Google Drive and pull them on the others. It runs on Linux, macOS and Windows, anywhere Java 25 runs.
+your own Google Drive and pull them on the others.
+
+It's tested on Linux and Windows. macOS is untested: it's written to work there (the folders it uses are listed below),
+but nobody has run it on a Mac yet, so treat it as experimental and please report anything that goes wrong.
 
 ```bash
 dotfiles save -f ~/.bashrc             # keep a copy of ~/.bashrc under the key "bashrc"
@@ -30,7 +33,7 @@ mvn package
 ```
 
 This runs the tests and writes `target/dotfiles.jar`, the only file you need to keep. Copy it somewhere it won't move
-and give it a short command. On Linux and macOS:
+and give it a short command. On Linux (and macOS, untested):
 
 ```bash
 mkdir -p ~/.local/bin

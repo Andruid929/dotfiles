@@ -60,6 +60,19 @@ class BrokenSaveFileTest {
         assertTrue(message.startsWith("Failed to process saved dotfiles. Check near line 1, column "), message);
     }
 
+    /**
+     * A save file a script or a hand edit left holding only {@code null}, which Jackson reads as a {@code null} value
+     * rather than an error, so every command crashed at start-up with "Unexpected error occurred".
+     */
+    @Test
+    void describeContents_withAFileHoldingOnlyNull_shouldCountAsBroken() throws IOException {
+        for (String nullFile : new String[]{"null", "null\n", "  null  "}) {
+            String message = BrokenSaveFile.describeContents(loadFailure(nullFile));
+
+            assertEquals("Failed to process saved dotfiles. It holds null rather than a list of dotfiles", message);
+        }
+    }
+
     @Test
     void describeContents_withAValueThatLostItsQuotes_shouldNeverQuoteIt() throws IOException {
         String message = BrokenSaveFile.describeContents(loadFailure("""

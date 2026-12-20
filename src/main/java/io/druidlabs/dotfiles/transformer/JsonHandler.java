@@ -17,6 +17,7 @@ import java.util.Set;
 
 import io.druidlabs.dotfiles.Dotfile;
 import io.druidlabs.dotfiles.exceptions.DuplicateKeysException;
+import io.druidlabs.dotfiles.exceptions.NullDocumentException;
 import io.druidlabs.dotfiles.util.DotfilesUtil;
 
 /**
@@ -63,11 +64,14 @@ public final class JsonHandler {
     }
 
     /**
-     * @param collectionOfDotfiles the dotfiles to serialise.
+     * @param collectionOfDotfiles the dotfiles to serialise. Never {@code null}: it would be written as the text
+     *                             {@code null}, which every later load refuses. No check, since every caller passes a
+     *                             collection it holds or has just built.
      * @return the dotfiles as a compact JSON array, in the collection's iteration order.
      * @throws JsonProcessingException if they could not be serialised.
      */
-    public static String serialiseToJsonString(Collection<Dotfile> collectionOfDotfiles) throws JsonProcessingException {
+    public static String serialiseToJsonString(@NotNull Collection<Dotfile> collectionOfDotfiles)
+            throws JsonProcessingException {
         return mapper.writeValueAsString(collectionOfDotfiles);
     }
 
@@ -96,10 +100,16 @@ public final class JsonHandler {
      * @return a new, mutable set of the dotfiles.
      * @throws DuplicateKeysException  if more than one dotfile has the same key.
      * @throws JsonProcessingException if {@code jsonString} is not a valid array of dotfiles, including when a
-     *                                 dotfile has a blank key or blank contents, or an entry is {@code null}.
+     *                                 dotfile has a blank key or blank contents, an entry is {@code null}, or the
+     *                                 whole document is {@code null} ({@link NullDocumentException}).
      */
     public static @NotNull Set<Dotfile> deserialiseToSet(@NotNull String jsonString) throws JsonProcessingException {
         List<Dotfile> dotfiles = mapper.readValue(jsonString, DOT_FILES_LIST_TYPE);
+
+        //Jackson reads a document of only null as null, not as a failure
+        if (dotfiles == null) {
+            throw new NullDocumentException("a list of dotfiles");
+        }
 
         return DotfilesUtil.validateDotfiles(dotfiles);
     }

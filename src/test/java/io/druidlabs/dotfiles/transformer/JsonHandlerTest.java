@@ -19,6 +19,7 @@ import java.util.Set;
 import io.druidlabs.dotfiles.Dotfile;
 import io.druidlabs.dotfiles.exceptions.BlankValueException;
 import io.druidlabs.dotfiles.exceptions.DuplicateKeysException;
+import io.druidlabs.dotfiles.exceptions.NullDocumentException;
 import io.github.andruid929.leutils.wora.PathFinder;
 
 class JsonHandlerTest {
@@ -342,6 +343,17 @@ class JsonHandlerTest {
      * A {@code null} left where an entry was removed. It used to load as a {@code null} dotfile and fail later,
      * outside {@code Worker.start()}'s handling.
      */
+    /**
+     * A whole file of {@code null}, as a script writing an empty value can leave it, which Jackson reads as a
+     * {@code null} list rather than a failure.
+     */
+    @Test
+    void deserialise_ofFileHoldingOnlyNull_shouldThrowNullDocumentException() {
+        var e = assertThrows(NullDocumentException.class, () -> JsonHandler.deserialiseToSet("null\n"));
+
+        assertEquals("It holds null rather than a list of dotfiles", e.getOriginalMessage());
+    }
+
     @Test
     void deserialise_withNullLeftByHandEdit_shouldThrowJsonProcessingException() {
         String jsonString = """

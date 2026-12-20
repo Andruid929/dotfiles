@@ -311,6 +311,20 @@ class PushOperationTest {
     }
 
     @Test
+    void prepare_withASyncRecordHoldingOnlyNull_shouldWarnAndTreatItAsAFirstSync() throws Exception {
+        remoteHolds(Set.of(bashrc(), editedVimrc()));
+        Files.writeString(syncFile, "null");
+        byte[] syncBefore = syncBytes();
+
+        PreparedPush prepared = push.prepare(dotfiles());
+
+        assertEquals(SyncState.FIRST_SYNC, prepared.getSyncState());
+        assertEquals(List.of("Couldn't read the sync record because it is damaged, so this push is treated as a first "
+                + "sync"), prepared.getWarnings());
+        assertNothingWritten(syncBefore);
+    }
+
+    @Test
     void prepare_withASyncRecordThatCantBeOpened_shouldWarnWithTheReason() throws Exception {
         assumeTrue(FileSystems.getDefault().supportedFileAttributeViews().contains("posix"));
 
@@ -346,6 +360,22 @@ class PushOperationTest {
         //The cause goes into events.log with the command's message
         assertInstanceOf(JsonProcessingException.class, e.getCause());
         assertFalse(e.getCause().getMessage().contains(SECRET));
+        assertNothingWritten(null);
+    }
+
+    /**
+     * A save file on the remote that holds only {@code null}, which made push, pull and {@code status --fetch} crash
+     * with "Unexpected error occurred" rather than say the remote needs fixing.
+     */
+    @Test
+    void prepare_withARemoteHoldingOnlyNull_shouldFailAsUnreadable() throws Exception {
+        store.setRemote("null");
+
+        RemoteUnreadableException e = assertThrows(RemoteUnreadableException.class,
+                () -> push.prepare(dotfiles()));
+
+        assertEquals("Failed to read the dotfiles on Google Drive. It holds null rather than a list of dotfiles. Fix "
+                + "or delete the save file on Google Drive, then push again", e.getMessage());
         assertNothingWritten(null);
     }
 

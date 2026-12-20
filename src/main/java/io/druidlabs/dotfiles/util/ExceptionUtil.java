@@ -19,6 +19,7 @@ import java.nio.file.NotDirectoryException;
 
 import io.druidlabs.dotfiles.exceptions.BlankValueException;
 import io.druidlabs.dotfiles.exceptions.DuplicateKeysException;
+import io.druidlabs.dotfiles.exceptions.NullDocumentException;
 import io.druidlabs.dotfiles.exceptions.NullEntriesException;
 import io.druidlabs.dotfiles.transformer.JsonHandler;
 
@@ -79,8 +80,9 @@ public final class ExceptionUtil {
      * this program's own to show.
      */
     public static @Nullable String describeParseFailure(@NotNull JsonProcessingException e) {
-        //Both are found after parsing, so they have no position, and their messages are this program's own
-        if (e instanceof DuplicateKeysException || e instanceof NullEntriesException) {
+        //All three are found after parsing, so they have no position, and their messages are this program's own
+        if (e instanceof DuplicateKeysException || e instanceof NullEntriesException
+                || e instanceof NullDocumentException) {
             return e.getMessage();
         }
 

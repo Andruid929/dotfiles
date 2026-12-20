@@ -19,14 +19,21 @@ public final class RemoveCommand extends CommandAction {
     @Override
     public Integer call() {
         if (key.isBlank()) {
-            UserNotification.notify("It's hard to remove an element whose key I don't know");
+            UserNotification.notifyFailure("It's hard to remove an element whose key I don't know");
 
-            return ExitCode.OK;
+            return ExitCode.USAGE;
         }
 
         String dotfileKey = sanitiseKey(key);
 
-        UserNotification.notify("I hope it goes without saying that there's no Ctrl-Z for this operation");
+        // Checked before asking, so the user never answers yes to something that can only fail
+        if (Worker.getDotfile(dotfileKey) == null) {
+            UserNotification.notifyFailure("No saved file matches key '{}'", dotfileKey);
+
+            return ExitCode.USAGE;
+        }
+
+        UserNotification.notify("I hope it goes without saying that there's no Ctrl+Z for this operation");
 
         if (!confirm("Are you sure?")) {
             UserNotification.notify("Remove operation cancelled");
@@ -34,14 +41,9 @@ public final class RemoveCommand extends CommandAction {
             return ExitCode.OK;
         }
 
-        boolean removed = Worker.removeDotfile(dotfileKey);
+        Worker.removeDotfile(dotfileKey);
 
-        if (removed) {
-            notifyAndLog("Successfully removed file with key '{}'", dotfileKey);
-
-        } else {
-            UserNotification.notify("No saved file found with key '{}'", dotfileKey);
-        }
+        notifyAndLog("Successfully removed file with key '{}'", dotfileKey);
 
         return ExitCode.OK;
     }

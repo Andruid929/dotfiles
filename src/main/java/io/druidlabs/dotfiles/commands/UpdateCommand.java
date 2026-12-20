@@ -66,6 +66,7 @@ public final class UpdateCommand extends CommandAction {
         }
 
         String k = null;
+
         String[] pathParts = null;
 
         if (newKey != null) {

@@ -6,7 +6,7 @@ Save a file such as `.bashrc` once, and dotfiles keeps a copy of its contents al
 install, or after a bad edit, put it back with one command. It runs on Linux, macOS and Windows, anywhere Java 25 runs.
 
 ```bash
-dotfiles save -k bashrc -f ~/.bashrc   # keep a copy of ~/.bashrc under the key "bashrc"
+dotfiles save -f ~/.bashrc             # keep a copy of ~/.bashrc under the key "bashrc"
 dotfiles list                          # see everything that's saved
 dotfiles view bashrc                   # show where it lives and what's in it
 dotfiles place bashrc                  # write it back to ~/.bashrc
@@ -44,7 +44,7 @@ afterwards, then check it works with `dotfiles --version`.
 
 | Command | What it does |
 | --- | --- |
-| `save -k <key> -f <file>` | Save a file under a new key |
+| `save -f <file> [-k <key>]` | Save a file under a new key, made from its filename (`.bashrc` is `bashrc`) unless `-k` gives one |
 | `list` | List every saved dotfile |
 | `view <key>` | Show where a dotfile belongs and what's in it |
 | `place <key> [-p <path>] [-c]` | Write a dotfile back to disk. `-p` places it somewhere else (a folder, `.` included, keeps the saved filename), `-c` (`--create-folders`) creates missing folders |

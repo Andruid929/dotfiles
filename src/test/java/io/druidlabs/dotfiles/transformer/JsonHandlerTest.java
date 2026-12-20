@@ -252,6 +252,47 @@ class JsonHandlerTest {
         assertTrue(e.getMessage().contains("bashrc"), e.getMessage());
     }
 
+    /**
+     * Keys used to be saved much as typed, spaces and dots included, while every command now looks a typed key up in
+     * its saved form ({@code view "Vim RC"} looks for {@code vim_rc}). Older files must load with their keys in that
+     * form, or those dotfiles could never be viewed, placed or removed again.
+     */
+    @Test
+    void deserialise_ofOlderFileWithKeysTypedFreely_shouldGiveEachItsSavedForm() throws JsonProcessingException {
+        String jsonString = """
+                [{"key": "Vim RC", "fileContents": "set number", "filePath": "~", "filename": ".vimrc"},
+                 {"key": "tmux.conf", "fileContents": "set -g mouse on", "filePath": "~", "filename": ".tmux.conf"},
+                 {"key": ".gitconfig", "fileContents": "[user]", "filePath": "~", "filename": ".gitconfig"}]
+                """;
+
+        List<String> keys = JsonHandler.deserialiseToSet(jsonString).stream().map(Dotfile::getKey).sorted().toList();
+
+        assertEquals(List.of("gitconfig", "tmux_conf", "vim_rc"), keys);
+    }
+
+    /**
+     * A file merged from two older ones can hold {@code tmux.conf} and {@code tmux_conf}, which are now the same key,
+     * so it must fail to load with that key named rather than keep one of them.
+     */
+    @Test
+    void deserialise_withKeysDifferingOnlyByDotOrUnderscore_shouldNameTheKey() {
+        String jsonString = """
+                [{"key": "tmux.conf", "fileContents": "set -g mouse on", "filePath": "~", "filename": ".tmux.conf"},
+                 {"key": "tmux_conf", "fileContents": "set -g mouse off", "filePath": "~/old", "filename": ".tmux.conf"}]
+                """;
+
+        var e = assertThrows(DuplicateKeysException.class, () -> JsonHandler.deserialiseToSet(jsonString));
+
+        assertEquals(List.of("tmux_conf"), e.getDuplicateKeys());
+    }
+
+    @Test
+    void deserialise_withKeyOfOnlyDotsTypedByHand_shouldSayTheKeyIsRequired() {
+        assertMissingFieldNamed("""
+                [{"key": "...", "fileContents": "set number", "filePath": "~", "filename": ".vimrc"}]
+                """, "Key is required");
+    }
+
     @Test
     void deserialise_withEntryCopiedAndKeyLeftUnchanged_shouldThrow() {
         String jsonString = """

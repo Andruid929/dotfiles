@@ -9,10 +9,10 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import org.jetbrains.annotations.NotNull;
 
 import java.nio.file.Path;
-import java.util.Locale;
 import java.util.Objects;
 
 import io.druidlabs.dotfiles.exceptions.BlankValueException;
+import io.druidlabs.dotfiles.util.KeyUtil;
 import io.druidlabs.dotfiles.util.PathUtil;
 
 /**
@@ -66,7 +66,9 @@ public final class Dotfile {
      * @param filePath     the directory path where the file is located.
      * @param filename     the name of the file.
      * @throws BlankValueException if key, fileContents or filename is missing or blank, or filePath is missing. A
-     *                             blank filePath is the home folder.
+     *                             blank filePath is the home folder. The key is put in its saved form first
+     *                             ({@link KeyUtil#normalise}), so one that leaves nothing, such as {@code ...}, is
+     *                             blank too.
      */
     @JsonCreator
     public Dotfile(
@@ -74,7 +76,7 @@ public final class Dotfile {
             @NotNull @JsonProperty("fileContents") String fileContents,
             @NotNull @JsonProperty("filePath") String filePath,
             @NotNull @JsonProperty("filename") String filename) {
-        this.key = requireText(key, KEY_REQUIRED).toLowerCase(Locale.ROOT);
+        this.key = requireKey(key);
         this.fileContents = requireText(fileContents, FILE_CONTENTS_REQUIRED);
         this.shortFilePath = PathUtil.shortenPath(requireFolder(filePath)); //Shorten the path if necessary
         this.filename = requireText(filename, FILENAME_REQUIRED);
@@ -95,6 +97,19 @@ public final class Dotfile {
         }
 
         return value;
+    }
+
+    /**
+     * Checks a key and puts it in its saved form ({@link KeyUtil#normalise}), the form every typed key is looked up in,
+     * so a key an older version saved as typed ({@code Vim RC}, {@code tmux.conf}) is still found. Unannotated for the
+     * same reason as {@link #requireText}.
+     *
+     * @param key the key to check.
+     * @return the key in its saved form.
+     * @throws BlankValueException if {@code key} is {@code null}, or blank in its saved form.
+     */
+    private static @NotNull String requireKey(String key) {
+        return requireText(KeyUtil.normalise(requireText(key, KEY_REQUIRED)), KEY_REQUIRED);
     }
 
     /**
@@ -129,14 +144,15 @@ public final class Dotfile {
     }
 
     /**
-     * Sets the key, lower-casing it. A blank key is rejected, as in the constructor, since a saved dotfile with
-     * one could not be loaded again.
+     * Sets the key, in its saved form ({@link KeyUtil#normalise}). A blank key is rejected, as in the constructor,
+     * since a saved dotfile with one could not be loaded again.
      *
      * @param key the new key.
-     * @throws BlankValueException if {@code key} is {@code null} or blank. The key is left unchanged.
+     * @throws BlankValueException if {@code key} is {@code null}, or blank in its saved form. The key is left
+     *                             unchanged.
      */
     public void setKey(@NotNull String key) {
-        this.key = requireText(key, KEY_REQUIRED).toLowerCase(Locale.ROOT);
+        this.key = requireKey(key);
     }
 
     /**

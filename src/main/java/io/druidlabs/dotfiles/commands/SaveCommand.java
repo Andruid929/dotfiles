@@ -25,7 +25,7 @@ import picocli.CommandLine.Option;
 @Command(name = "save", description = "Save new config")
 public final class SaveCommand extends CommandAction {
 
-    @Option(names = {"-k", "--key"}, required = true, description = "The key for this file")
+    @Option(names = {"-k", "--key"}, description = "The key for this file, made from its filename if left out")
     String key;
 
     @Option(names = {"-f", "--file"}, required = true, description = "Where the file is located")
@@ -33,23 +33,7 @@ public final class SaveCommand extends CommandAction {
 
     @Override
     public Integer call() {
-        String sanitisedKey = sanitiseKey(key);
-
-        if (sanitisedKey.isBlank()) {
-            UserNotification.notifyFailure("Key cannot be blank or empty");
-
-            return ExitCode.USAGE;
-        }
-
-        if (isExistingKey(sanitisedKey)) {
-            UserNotification.notifyFailure("Dotfile with key '{}' already exists", sanitisedKey);
-            UserNotification.notifyFailure("Use 'dotfiles update {}' to update that dotfile instead", sanitisedKey);
-
-            return ExitCode.USAGE;
-        }
-
         try {
-
             Path fileToRead;
 
             try {
@@ -67,11 +51,39 @@ public final class SaveCommand extends CommandAction {
                 content = Files.readString(fileToRead);
 
             } catch (IOException e) {
-                String message = ExceptionUtil.describeIOFailure(e, "Failed to read target file because {}", "Failed to read target file");
+                String message = ExceptionUtil.describeIOFailure(e, "Failed to read target file because {}",
+                        "Failed to read target file");
 
                 notifyAndLogFailureWithException(message, e);
 
                 return ExitCode.SOFTWARE;
+            }
+
+            //Without -k the filename is the key, in the same saved form as a typed one: .tmux.conf is tmux_conf
+            String sanitisedKey = sanitiseKey(key == null ? fileToRead.getFileName().toString() : key);
+
+            if (sanitisedKey.isBlank()) {
+                if (key == null) {
+                    UserNotification.notifyFailure("Couldn't make a key from '{}', give one with -k",
+                            fileToRead.getFileName());
+
+                } else {
+                    UserNotification.notifyFailure("Key cannot be blank or empty");
+                }
+
+                return ExitCode.USAGE;
+            }
+
+            if (isExistingKey(sanitisedKey)) {
+                UserNotification.notifyFailure("Dotfile with key '{}' already exists", sanitisedKey);
+                UserNotification.notifyFailure("Use 'dotfiles update {}' to update that dotfile instead", sanitisedKey);
+
+                // A key made from the filename most likely clashed with another file of the same name
+                if (key == null) {
+                    UserNotification.notifyFailure("or give this one another key with -k");
+                }
+
+                return ExitCode.USAGE;
             }
 
             String[] fileAndPath = PathUtil.getPathAndFile(fileToRead);

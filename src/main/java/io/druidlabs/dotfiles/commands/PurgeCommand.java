@@ -52,7 +52,7 @@ public final class PurgeCommand extends CommandAction {
         }
 
         if (purgeAll) {
-            if (!confirm("This will delete all app folders, are you sure?")) {
+            if (!confirm("This will delete everything in the app folder, are you sure?")) {
                 UserNotification.notify("Purge cancelled");
 
                 return ExitCode.OK;
@@ -152,7 +152,8 @@ public final class PurgeCommand extends CommandAction {
         } catch (IOException e) {
             notifyAndLogDeleteFailure(e);
 
-            UserNotification.notifyFailure("The save file was kept, so the next sync can't mistake it for an empty one");
+            UserNotification.notifyFailure("The save file was kept, " +
+                    "so the next sync can't mistake it for an empty one");
 
             return false;
         }

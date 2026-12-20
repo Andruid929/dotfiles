@@ -101,8 +101,10 @@ public class Main implements Runnable {
             exitCode = commandLine.execute(args);
 
             //A save that failed lost the command's changes, so the run failed whatever the command returned
-            if (!Worker.dismiss()) {
-                exitCode = ExitCode.SOFTWARE;
+            int saveExitCode = Worker.dismiss();
+
+            if (saveExitCode != ExitCode.OK) {
+                exitCode = saveExitCode;
             }
 
         } catch (Exception e) {

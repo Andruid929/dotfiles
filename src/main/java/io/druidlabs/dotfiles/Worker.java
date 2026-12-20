@@ -23,6 +23,7 @@ import io.druidlabs.dotfiles.persistence.JsonPersistence;
 import io.druidlabs.dotfiles.persistence.Persistence;
 import io.druidlabs.dotfiles.util.ExceptionUtil;
 import io.druidlabs.dotfiles.util.UserNotification;
+import io.github.andruid929.leutils.wora.OperatingSystem;
 import picocli.CommandLine;
 
 /**
@@ -32,6 +33,11 @@ import picocli.CommandLine;
 public final class Worker {
 
     private static final Logger logger = LoggerFactory.getLogger(Worker.class);
+
+    /**
+     * Ends every message about a failed save, saying what it means for the run.
+     */
+    private static final String CHANGES_LOST = ", so this run's changes weren't saved";
 
     /**
      * Where the dotfiles are loaded from by {@link #start()} and saved to by {@link #dismiss()}.
@@ -157,37 +163,63 @@ public final class Worker {
 
     /**
      * Shuts down the worker: saves the configs, and the dotfiles if a command changed them since {@link #start()}
-     * loaded them, unless saving was disabled. A run that changed nothing never writes the save file, so one the
-     * system won't let dotfiles replace (read-only on Windows) only stops the runs that change it.
+     * loaded them, unless saving was disabled. A run that changed nothing never writes the save file, so a read-only
+     * one, which is refused on every system, only stops the runs that change it.
      *
-     * @return whether everything that needed saving was saved. A failure has already been reported, and the run's
-     * changes are lost, so the run must not exit {@code OK}.
+     * @return the exit code the run must end with if it isn't {@code OK}: {@code OK} when everything that needed
+     * saving was saved, {@code USAGE} when the save file is read-only, since the user made it so and can undo it, and
+     * {@code SOFTWARE} for any other failure. A failure has already been reported, and the run's changes are lost.
      */
-    public static boolean dismiss() {
+    public static int dismiss() {
         if (!savingEnabled) {
-            return true;
+            return CommandLine.ExitCode.OK;
         }
 
         configuration.saveConfigs();
 
         if (loadedFingerprint != null && loadedFingerprint.matches(loadedDotFilesSet)) {
-            return true;
+            return CommandLine.ExitCode.OK;
         }
 
         try {
             persistence.save(loadedDotFilesSet);
 
-            return true;
+            return CommandLine.ExitCode.OK;
 
         } catch (IOException e) {
+            //Checked after the failure, so a save file that's read-only for some other reason still gets this message
+            if (Files.exists(FilePaths.SAVE_FILE) && !Files.isWritable(FilePaths.SAVE_FILE)) {
+                String message = interpolate("Failed to save dotfiles because '{}' is read-only{}", FilePaths.SAVE_FILE,
+                        CHANGES_LOST);
+
+                UserNotification.notifyFailure(message);
+                UserNotification.notifyFailure(readOnlyFix());
+
+                logger.error(message, e);
+
+                return CommandLine.ExitCode.USAGE;
+            }
+
             String message = describeSaveFailure(e);
 
             UserNotification.notifyFailure(message);
 
             logger.error(message, e);
 
-            return false;
+            return CommandLine.ExitCode.SOFTWARE;
         }
+    }
+
+    /**
+     * @return how to make the save file writable again on this system, as a hint for the read-only message.
+     */
+    private static @NotNull String readOnlyFix() {
+        if (OperatingSystem.current() == OperatingSystem.WINDOWS) {
+            return interpolate("To save changes, clear its read-only attribute (in its Properties, or with "
+                    + "'attrib -r \"{}\"')", FilePaths.SAVE_FILE);
+        }
+
+        return interpolate("To save changes, make it writable with 'chmod u+w \"{}\"'", FilePaths.SAVE_FILE);
     }
 
     /**
@@ -195,19 +227,12 @@ public final class Worker {
      * @return the message for it, ending with what it means for this run.
      */
     private static @NotNull String describeSaveFailure(@NotNull IOException e) {
-        String lost = ", so this run's changes weren't saved";
-
         if (e instanceof JsonProcessingException) {
-            return "Failed to process dotfiles for saving" + lost;
+            return "Failed to process dotfiles for saving" + CHANGES_LOST;
         }
 
-        //Only reached after a failed save, since Linux replaces a read-only file anyway and Windows refuses to
-        if (Files.exists(FilePaths.SAVE_FILE) && !Files.isWritable(FilePaths.SAVE_FILE)) {
-            return interpolate("Failed to save dotfiles because '{}' is read-only{}", FilePaths.SAVE_FILE, lost);
-        }
-
-        return ExceptionUtil.describeIOFailure(e, "Failed to save dotfiles because {}" + lost,
-                "Failed to save dotfiles" + lost);
+        return ExceptionUtil.describeIOFailure(e, "Failed to save dotfiles because {}" + CHANGES_LOST,
+                "Failed to save dotfiles" + CHANGES_LOST);
     }
 
     /**

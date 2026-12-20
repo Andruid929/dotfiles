@@ -14,6 +14,7 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.FileStore;
 import java.nio.file.FileSystem;
 import java.nio.file.FileSystems;
@@ -206,11 +207,30 @@ public final class IOTasks {
         return path.resolveSibling(path.getFileName() + ".tmp");
     }
 
+    /**
+     * Saves {@code content} as UTF-8 so that a crash or power cut leaves the old file or the new one, never part of
+     * each: it's written to {@link #tempFileFor} beside the target, forced to disk, then moved over the target. A
+     * symlinked target is saved through to the file it points to, keeping the link, and the target's POSIX permissions
+     * are kept. A target that exists but isn't writable is refused, on every system (2026-12-20).
+     *
+     * @param path    the file to save. Its folder must exist.
+     * @param content what to save.
+     * @throws AccessDeniedException if {@code path} exists but is read-only. Nothing is written.
+     * @throws NoSuchFileException   if {@code path} is a symlink to nothing.
+     * @throws IOException           if the content couldn't be written or moved into place. The target is unchanged.
+     */
     public static void atomicSave(@NotNull Path path, @NotNull String content) throws IOException {
         //The move replaces whatever is at the path, so a symlink would become a regular file. Save to the file it
-        //points to instead, with the temp file beside that. A link tp nothing throws NoSuchFileException
+        //points to instead, with the temp file beside that. A link to nothing throws NoSuchFileException
         if (Files.isSymbolicLink(path)) {
             path = path.toRealPath();
+        }
+
+        //A read-only file is the user saying "don't change this". Windows refuses the move over one anyway, but Linux
+        //and macOS would replace it, since a rename only needs the folder's write permission, so refuse it everywhere
+        //before writing anything
+        if (Files.exists(path) && !Files.isWritable(path)) {
+            throw new AccessDeniedException(path.toString(), null, "the file is read-only");
         }
 
         Path tempFile = tempFileFor(path);

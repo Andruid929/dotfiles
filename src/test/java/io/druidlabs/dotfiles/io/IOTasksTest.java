@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
+import java.nio.file.AccessDeniedException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystemException;
 import java.nio.file.FileSystems;
@@ -100,6 +101,79 @@ class IOTasksTest {
      * Log lines naming a dotfile saved from a folder with an accented name, and a value with a symbol. Each of these
      * characters is two or three bytes in UTF-8; decoded a byte at a time, {@code é} came out as {@code Ã©}.
      */
+    /**
+     * Makes a file read-only the way the user would: {@code chmod a-w} on Linux and macOS, the read-only attribute
+     * on Windows ({@code File.setWritable} does either). Skips where that doesn't stop writing, such as when running as
+     * root.
+     */
+    private static void makeReadOnly(Path file) {
+        assumeTrue(file.toFile().setWritable(false, false), "Can't make a file read-only here");
+        assumeTrue(!Files.isWritable(file), "A read-only file is still writable here, as for root");
+    }
+
+    /**
+     * A {@code .files} made read-only to protect it, by hand or by an editor's lock. Windows refused the move over it,
+     * while Linux replaced it, since a rename only needs the folder's write permission: now both refuse, and leave the
+     * file exactly as it was.
+     */
+    @Test
+    void atomicSave_overReadOnlyFile_shouldRefuseAndLeaveItAsItWas() throws IOException {
+        Path saveFile = folder.resolve(".files");
+
+        String saved = "[{\"key\":\"vimrc\",\"fileContents\":\"set number\",\"filePath\":\"~\","
+                + "\"filename\":\".vimrc\"}]";
+
+        Files.writeString(saveFile, saved);
+
+        try {
+            makeReadOnly(saveFile);
+
+            var e = assertThrows(AccessDeniedException.class, () -> IOTasks.atomicSave(saveFile, "[]"));
+
+            assertEquals(saveFile.toString(), e.getFile());
+            assertEquals(saved, Files.readString(saveFile));
+            assertFalse(Files.isWritable(saveFile), "The file must stay read-only");
+            assertFalse(Files.exists(IOTasks.tempFileFor(saveFile)), "Nothing may be written beside it");
+
+        } finally {
+            saveFile.toFile().setWritable(true);
+        }
+    }
+
+    /**
+     * {@code .files} linked into a dotfiles repo whose copy is read-only: the link is followed, so the file it points
+     * to decides, and it's refused the same way.
+     */
+    @Test
+    void atomicSave_toSymlinkedReadOnlyFile_shouldRefuse() throws IOException {
+        Path repoCopy = folder.resolve("repo-files.json");
+        Path saveFile = folder.resolve(".files");
+
+        Files.writeString(repoCopy, "[]");
+        createLink(saveFile, repoCopy);
+
+        try {
+            makeReadOnly(repoCopy);
+
+            assertThrows(AccessDeniedException.class, () -> IOTasks.atomicSave(saveFile, "[{}]"));
+
+            assertEquals("[]", Files.readString(repoCopy));
+            assertTrue(Files.isSymbolicLink(saveFile), "The link must be left as it is");
+
+        } finally {
+            repoCopy.toFile().setWritable(true);
+        }
+    }
+
+    @Test
+    void atomicSave_toNewFile_shouldStillCreateIt() throws IOException {
+        Path snapshot = folder.resolve(".sync");
+
+        IOTasks.atomicSave(snapshot, "{}");
+
+        assertEquals("{}", Files.readString(snapshot));
+    }
+
     @Test
     void brokenCopiesOf_shouldFindOnlyTheCopiesPullKept_oldestFirst() throws IOException {
         Path saveFile = folder.resolve(".files");

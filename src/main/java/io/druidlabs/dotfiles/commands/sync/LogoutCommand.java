@@ -26,7 +26,7 @@ import picocli.CommandLine.Option;
  * <p>
  * Hidden from {@code -h} until sync is released, but still usable.
  */
-@Command(name = "logout", description = "Revoke access to the sync provider", hidden = true)
+@Command(name = "logout", description = "Revoke access to the sync provider")
 public final class LogoutCommand extends CommandAction {
 
     @Option(names = {"-f", "--force"}, description = "Skip revoking the online credential and just clear the local one")

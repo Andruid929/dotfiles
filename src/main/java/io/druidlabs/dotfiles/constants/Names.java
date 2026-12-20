@@ -23,6 +23,13 @@ public final class Names {
     public static final String SAVE_FILENAME = ".files";
 
     /**
+     * What a copy of a broken save file adds to the save file's name, before the time it was taken, as in
+     * {@code .files.broken-20261218-101500}. {@code pull --force} makes them and {@code purge} deletes them, so
+     * changing it would leave earlier copies behind.
+     */
+    public static final String BROKEN_COPY_SUFFIX = ".broken-";
+
+    /**
      * The name of the log file.
      */
     public static final String LOG_FILENAME = "events.log";

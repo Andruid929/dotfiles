@@ -2,11 +2,14 @@ package io.druidlabs.dotfiles.commands;
 
 import static io.github.andruid929.leutils.stringutil.StringFormatter.interpolate;
 
+import org.jetbrains.annotations.NotNull;
+
 import java.io.IOException;
 import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.util.List;
 
 import io.druidlabs.dotfiles.Worker;
 import io.druidlabs.dotfiles.constants.FilePaths;
@@ -31,7 +34,7 @@ public final class PurgeCommand extends CommandAction {
     @Option(names = {"-s", "--save"}, description = "Don't delete the save file, or its sync snapshot and backups")
     boolean excludeSave = false;
 
-    @Option(names = {"-a", "--all"}, description = "Delete everything in the App folder")
+    @Option(names = {"-a", "--all"}, description = "Delete everything in the app folder")
     boolean purgeAll = false;
 
     @Override
@@ -42,14 +45,16 @@ public final class PurgeCommand extends CommandAction {
             return ExitCode.USAGE;
         }
 
+        //Asking for nothing is a usage mistake, as 'update -d' with nothing to change is
         if (excludeSave && excludeLog) {
-            UserNotification.notify("I have nothing to purge, bye");
+            UserNotification.notifyFailure("Nothing to purge: -s and -l keep everything");
 
-            return ExitCode.OK;
+            return ExitCode.USAGE;
         }
 
         if (purgeAll) {
-            if (!confirm("This will delete all app folders, are you sure?")) {
+            if (!confirm(interpolate("This will delete everything in the app folder '{}', are you sure?",
+                    FilePaths.APP_FOLDER_DIR))) {
                 UserNotification.notify("Purge cancelled");
 
                 return ExitCode.OK;
@@ -58,21 +63,39 @@ public final class PurgeCommand extends CommandAction {
             return purgeEverything();
         }
 
+        List<Path> brokenCopies = List.of();
+
+        if (!excludeSave) {
+            try {
+                brokenCopies = IOTasks.brokenCopiesOf(FilePaths.SAVE_FILE);
+
+            } catch (IOException e) {
+                notifyAndLogFailureWithException(interpolate("Unable to read the app folder '{}'",
+                        FilePaths.APP_FOLDER_DIR), e);
+
+                return ExitCode.SOFTWARE;
+            }
+        }
+
         UserNotification.notify("I will purge:");
 
         if (!excludeLog) {
-            UserNotification.notify("Log file");
+            UserNotification.notify("Log file '{}'", FilePaths.LOG_FILE);
         }
 
         if (!excludeSave) {
-            UserNotification.notify("Save file");
+            UserNotification.notify("Save file '{}'", FilePaths.SAVE_FILE);
 
             if (Files.exists(FilePaths.SYNC_SNAPSHOT_FILE)) {
-                UserNotification.notify("Sync snapshot");
+                UserNotification.notify("Sync snapshot '{}'", FilePaths.SYNC_SNAPSHOT_FILE);
             }
 
             if (Files.exists(FilePaths.BACKUPS_DIR)) {
-                UserNotification.notify("Sync backups");
+                UserNotification.notify("Sync backups '{}'", FilePaths.BACKUPS_DIR);
+            }
+
+            if (!brokenCopies.isEmpty()) {
+                UserNotification.notify("Copies of a broken save file ({})", brokenCopies.size());
             }
         }
 
@@ -88,7 +111,7 @@ public final class PurgeCommand extends CommandAction {
         boolean failed = false;
 
         if (!excludeSave) {
-            failed = !purgeSaveFile();
+            failed = !purgeSaveFile(brokenCopies);
         }
 
         if (!excludeLog) {
@@ -99,14 +122,16 @@ public final class PurgeCommand extends CommandAction {
 
                 UserNotification.notify("Successfully deleted log file '{}'", FilePaths.LOG_FILE);
 
-            } catch (IOException ex) {
-                if (ex instanceof NoSuchFileException e) {
+            } catch (NoSuchFileException _) {
+                //Already gone, which is what was asked for
 
-                    UserNotification.notifyFailure("Cannot delete log file '{}' because it doesn't exist", e.getFile());
-                } else {
+            } catch (IOException e) {
+                //Not logged: the log's appender is detached, and the log is what couldn't be deleted
+                String reason = e instanceof FileSystemException fse
+                        ? ExceptionUtil.getFileSystemExceptionReason(fse)
+                        : e.getClass().getSimpleName();
 
-                    UserNotification.notifyFailure("Unable to delete log file '{}'", FilePaths.LOG_FILE);
-                }
+                UserNotification.notifyFailure("Unable to delete log file '{}': {}", FilePaths.LOG_FILE, reason);
 
                 failed = true;
             }
@@ -116,20 +141,23 @@ public final class PurgeCommand extends CommandAction {
     }
 
     /**
-     * Deletes the sync snapshot and backups, then the save file. The sync data goes first, and a failure there keeps
-     * the save file: an empty save file beside a stale snapshot would make the next push upload nothing over the
-     * remote copy, while a save file with no snapshot is only a first sync.
+     * Deletes the sync snapshot and backups, then the save file, then the copies {@code pull --force} kept of a broken
+     * one. The sync data goes first, and a failure there keeps the save file: an empty save file beside a stale
+     * snapshot would make the next push upload nothing over the remote copy, while a save file with no snapshot is
+     * only a first sync. The copies are only old dotfiles, so they come last and keep nothing else.
      *
+     * @param brokenCopies the copies of a broken save file, as listed in the prompt.
      * @return whether everything was deleted. A failure has already been reported.
      */
-    private boolean purgeSaveFile() {
+    private boolean purgeSaveFile(@NotNull List<Path> brokenCopies) {
         try {
             deleteSyncData();
 
         } catch (IOException e) {
             notifyAndLogDeleteFailure(e);
 
-            UserNotification.notifyFailure("The save file was kept, so the next sync can't mistake it for an empty one");
+            UserNotification.notifyFailure("The save file was kept, " +
+                    "so the next sync can't mistake it for an empty one");
 
             return false;
         }
@@ -137,33 +165,63 @@ public final class PurgeCommand extends CommandAction {
         try {
             IOTasks.deleteFile(FilePaths.SAVE_FILE);
 
-            Worker.clearAllDotfiles();
-
-            Worker.disableSaving();
-
             UserNotification.notify("Successfully deleted save file '{}'", FilePaths.SAVE_FILE);
 
-            deleteLeftoverTempFile(FilePaths.SAVE_FILE);
-
-            notifyOfLeftoverLogin();
-
-            return true;
+        } catch (NoSuchFileException _) {
+            //Already gone, which is what was asked for, so the rest still runs
 
         } catch (IOException e) {
-            if (e instanceof NoSuchFileException nsfe) {
-
-                UserNotification.notifyFailure("Cannot delete save file '{}' because it doesn't exist", nsfe.getFile());
-            } else {
-
-                UserNotification.notifyFailure("Unable to delete save file");
-            }
+            notifyAndLogDeleteFailure(e);
 
             return false;
         }
+
+        Worker.clearAllDotfiles();
+
+        Worker.disableSaving();
+
+        deleteLeftoverTempFile(FilePaths.SAVE_FILE);
+
+        boolean copiesDeleted = deleteBrokenCopies(brokenCopies);
+
+        notifyOfLeftoverLogin();
+
+        return copiesDeleted;
     }
 
     /**
-     * Deletes the whole {@link FilePaths#APP_FOLDER_DIR} and stops anything being saved on exit.
+     * Deletes the copies of a broken save file, stopping at the first that can't be deleted.
+     *
+     * @param brokenCopies the copies to delete.
+     * @return whether every copy was deleted. A failure has already been reported.
+     */
+    private boolean deleteBrokenCopies(@NotNull List<Path> brokenCopies) {
+        if (brokenCopies.isEmpty()) {
+            return true;
+        }
+
+        try {
+            for (Path copy : brokenCopies) {
+                Files.deleteIfExists(copy);
+            }
+
+        } catch (IOException e) {
+            notifyAndLogDeleteFailure(e);
+
+            return false;
+        }
+
+        int count = brokenCopies.size();
+
+        UserNotification.notify("Successfully deleted {} {} of a broken save file", count,
+                (count == 1) ? "copy" : "copies");
+
+        return true;
+    }
+
+    /**
+     * Deletes the whole {@link FilePaths#APP_FOLDER_DIR}, having first stopped anything being saved on exit, so a
+     * delete that fails partway leaves what's left as it is.
      * {@link FilePaths#SYNC_SECURE_DIR} is outside it and is never touched.
      *
      * @return {@link ExitCode#SOFTWARE} if anything could not be deleted, otherwise {@link ExitCode#OK}.
@@ -171,14 +229,15 @@ public final class PurgeCommand extends CommandAction {
     private int purgeEverything() {
         Path appFolder = FilePaths.APP_FOLDER_DIR;
 
+        //Before deleting, so a delete that fails partway can't have .config or .files written back into what's left
+        Worker.disableSaving();
+
         try {
             IOTasks.deleteFolder(appFolder);
 
             Worker.clearAllDotfiles();
 
-            Worker.disableSaving();
-
-            UserNotification.notify("Successfully deleted app folder");
+            UserNotification.notify("Successfully deleted app folder '{}'", appFolder);
 
             notifyOfLeftoverLogin();
 

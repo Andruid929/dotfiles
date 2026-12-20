@@ -1,5 +1,7 @@
 package io.druidlabs.dotfiles.commands;
 
+import static io.github.andruid929.leutils.stringutil.StringFormatter.interpolate;
+
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 
@@ -23,18 +25,25 @@ public final class ViewCommand extends CommandAction {
     public Integer call() {
         String k = sanitiseKey(key);
 
+        //Checked after sanitiseKey, since a key such as '...' is blank only in its saved form
+        if (k.isBlank()) {
+            UserNotification.notifyFailure("I cannot show a file without its key");
+
+            return ExitCode.USAGE;
+        }
+
         var dotfile = Worker.getDotfile(k);
 
         if (dotfile == null) {
-            UserNotification.notify("File with key '{}' not found", k);
+            notifyKeyNotFound(k);
 
-            return ExitCode.OK;
+            return ExitCode.USAGE;
         }
 
-        LOGGER.debug("Viewing dotfile with key '{}'", k);
+        int keyWidth = Math.max(dotfile.getKey().length(), "Key".length());
 
-        UserNotification.notify(formatData("Key", "File location"));
-        UserNotification.notify(formatData(dotfile.getKey(), dotfile.getPathToFile()));
+        UserNotification.notify(formatData(keyWidth, "Key", "File location"));
+        UserNotification.notify(formatData(keyWidth, dotfile.getKey(), dotfile.getPathToFile()));
         UserNotification.notify("--------------");
         UserNotification.notify(dotfile.getFileContents());
 
@@ -43,10 +52,14 @@ public final class ViewCommand extends CommandAction {
 
     /**
      * Formats one row of the header in fixed-width columns: key, then file location.
+     *
+     * @param keyWidth the key column's width: the key's length, and never narrower than its heading.
      */
     @NotNull
     @Contract(pure = true)
-    private String formatData(@NotNull Object arg1, @NotNull Object arg2) {
-        return String.format("%-10s %s", arg1, arg2);
+    private String formatData(int keyWidth, @NotNull Object arg1, @NotNull Object arg2) {
+        String format = interpolate("%-{}s  %s", keyWidth);
+
+        return format.formatted(arg1, arg2);
     }
 }

@@ -1,9 +1,13 @@
 package io.druidlabs.dotfiles.config;
 
+import static io.github.andruid929.leutils.stringutil.StringFormatter.interpolate;
+
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.Arrays;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import io.druidlabs.dotfiles.sync.SyncProvider;
 
@@ -16,38 +20,50 @@ public enum ConfigOption {
     /**
      * The provider to sync with: a {@link SyncProvider} ID, or {@link Configuration#EMPTY_CONFIG_VALUE} for none.
      */
-    SYNC_PROVIDER("SyncProvider", Configuration.EMPTY_CONFIG_VALUE, "Online storage provider",
-            Validators.SYNC_PROVIDER_VALIDATOR, true),
+    SYNC_PROVIDER("SyncProvider", Configuration.EMPTY_CONFIG_VALUE, "Where push and pull sync to: "
+            + syncProviderChoices(), Validators.SYNC_PROVIDER_VALIDATOR),
 
     /**
      * Whether config errors are written to the log file. Off by default so every command does not log the same
      * errors again.
      */
     LOG_CONFIG_ERRORS("LogConfigErrors", "false", "Write config errors to the log file (the config command always shows them)",
-            Validators.BOOLEAN_VALIDATOR, false);
+            Validators.BOOLEAN_VALIDATOR);
 
     private final String configKey;
     private final String defaultValue;
     private final String description;
 
     /**
-     * Whether the {@code config} command leaves it out of its listings. It can still be set, reset and read from the
-     * config file. Used to keep sync's config undocumented until sync is released.
-     */
-    private final boolean hidden;
-
-    /**
      * Returns a value in its canonical form, or throws {@link InvalidConfigException} if it is not valid.
      */
     private final Function<String, String> validator;
 
-    ConfigOption(String configKey, String defaultValue, String description, Function<String, String> validator,
-                 boolean hidden) {
+    /**
+     * @param configKey    the key as written in the config file, in its canonical case.
+     * @param defaultValue the value used when the config is not set.
+     * @param description  the description shown by the {@code config} command.
+     * @param validator    returns a value in its canonical form, or throws {@link InvalidConfigException}.
+     */
+    ConfigOption(String configKey, String defaultValue, String description, Function<String, String> validator) {
         this.configKey = configKey;
         this.defaultValue = defaultValue;
         this.description = description;
         this.validator = validator;
-        this.hidden = hidden;
+    }
+
+    /**
+     * Lists what {@code SyncProvider} can be set to, from {@link SyncProvider} itself so a new provider is listed
+     * without another change. Only reads {@link SyncProvider}, since it runs while this enum's constants are built.
+     *
+     * @return such as {@code GDrive (Google Drive), or none}.
+     */
+    private static @NotNull String syncProviderChoices() {
+        String providers = Arrays.stream(SyncProvider.values())
+                .map(provider -> interpolate("{} ({})", provider.getId(), provider.getName()))
+                .collect(Collectors.joining(", "));
+
+        return providers + ", or " + Configuration.EMPTY_CONFIG_VALUE;
     }
 
     /**
@@ -75,13 +91,6 @@ public enum ConfigOption {
      */
     public String getDescription() {
         return description;
-    }
-
-    /**
-     * @return {@code true} if the {@code config} command leaves this out of its listings.
-     */
-    public boolean isHidden() {
-        return hidden;
     }
 
     /**

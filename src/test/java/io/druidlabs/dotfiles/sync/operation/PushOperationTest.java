@@ -277,7 +277,7 @@ class PushOperationTest {
 
         PreparedPush prepared = push.prepare(Set.of(bashrc(), editedVimrc()));
 
-        //Counted, it would be LOCAL_CHANGED and upload without asking
+        //Counted, it would be LOCAL_CHANGED and upload without --force
         assertEquals(SyncState.FIRST_SYNC, prepared.getSyncState());
         assertNull(prepared.getSnapshot());
         assertEquals(List.of(), prepared.getWarnings());
@@ -305,6 +305,20 @@ class PushOperationTest {
 
         assertEquals(SyncState.FIRST_SYNC, prepared.getSyncState());
         assertNull(prepared.getSnapshot());
+        assertEquals(List.of("Couldn't read the sync record because it is damaged, so this push is treated as a first "
+                + "sync"), prepared.getWarnings());
+        assertNothingWritten(syncBefore);
+    }
+
+    @Test
+    void prepare_withASyncRecordHoldingOnlyNull_shouldWarnAndTreatItAsAFirstSync() throws Exception {
+        remoteHolds(Set.of(bashrc(), editedVimrc()));
+        Files.writeString(syncFile, "null");
+        byte[] syncBefore = syncBytes();
+
+        PreparedPush prepared = push.prepare(dotfiles());
+
+        assertEquals(SyncState.FIRST_SYNC, prepared.getSyncState());
         assertEquals(List.of("Couldn't read the sync record because it is damaged, so this push is treated as a first "
                 + "sync"), prepared.getWarnings());
         assertNothingWritten(syncBefore);
@@ -346,6 +360,22 @@ class PushOperationTest {
         //The cause goes into events.log with the command's message
         assertInstanceOf(JsonProcessingException.class, e.getCause());
         assertFalse(e.getCause().getMessage().contains(SECRET));
+        assertNothingWritten(null);
+    }
+
+    /**
+     * A save file on the remote that holds only {@code null}, which made push, pull and {@code status --fetch} crash
+     * with "Unexpected error occurred" rather than say the remote needs fixing.
+     */
+    @Test
+    void prepare_withARemoteHoldingOnlyNull_shouldFailAsUnreadable() throws Exception {
+        store.setRemote("null");
+
+        RemoteUnreadableException e = assertThrows(RemoteUnreadableException.class,
+                () -> push.prepare(dotfiles()));
+
+        assertEquals("Failed to read the dotfiles on Google Drive. It holds null rather than a list of dotfiles. Fix "
+                + "or delete the save file on Google Drive, then push again", e.getMessage());
         assertNothingWritten(null);
     }
 
@@ -480,7 +510,15 @@ class PushOperationTest {
         return !Files.isWritable(folder);
     }
 
+    /**
+     * Gives write permission back after {@link #lockFolder}. It runs in {@code finally} blocks, so it must do nothing
+     * where there are no POSIX permissions (Windows): throwing there would hide the test's skip and fail it instead.
+     */
     private static void unlockFolder(Path folder) throws IOException {
+        if (!FileSystems.getDefault().supportedFileAttributeViews().contains("posix")) {
+            return;
+        }
+
         Files.setPosixFilePermissions(folder, PosixFilePermissions.fromString("rwx------"));
     }
 
@@ -789,7 +827,7 @@ class PushOperationTest {
     }
 
     @Test
-    void execute_afterAnotherPushWhileAtThePrompt_shouldBackUpWhatPrepareFetched() throws Exception {
+    void execute_afterAnotherPushSincePreparing_shouldBackUpWhatPrepareFetched() throws Exception {
         //The accepted race: the remote isn't fetched again, so the push made in between is overwritten unbacked
         remoteHolds(dotfiles());
         lastSynced(dotfiles());

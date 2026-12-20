@@ -105,6 +105,7 @@ AGENTS.md
 *.temp
 *.noversion
 /notes/
+/scratch/
 Testing.java
 *UNDEFINED
 

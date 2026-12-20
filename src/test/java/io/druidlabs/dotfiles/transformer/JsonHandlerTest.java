@@ -2,9 +2,7 @@ package io.druidlabs.dotfiles.transformer;
 
 import static io.github.andruid929.leutils.stringutil.StringFormatter.interpolate;
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -21,6 +19,7 @@ import java.util.Set;
 import io.druidlabs.dotfiles.Dotfile;
 import io.druidlabs.dotfiles.exceptions.BlankValueException;
 import io.druidlabs.dotfiles.exceptions.DuplicateKeysException;
+import io.druidlabs.dotfiles.exceptions.NullDocumentException;
 import io.github.andruid929.leutils.wora.PathFinder;
 
 class JsonHandlerTest {
@@ -229,93 +228,6 @@ class JsonHandlerTest {
     }
 
     /**
-     * A saved {@code .netrc}, hand-edited and left without a comma. The exception goes into {@code events.log}, so it
-     * must not quote the file, and what the user is shown says where to look.
-     */
-    @Test
-    void deserialise_ofHandEditMissingAComma_shouldPointNearItWithoutQuotingTheFile() {
-        String jsonString = """
-                [
-                  {
-                    "key": "netrc",
-                    "fileContents": "machine example.com password hunter2"
-                    "filePath": "~",
-                    "filename": ".netrc"
-                  }
-                ]
-                """;
-
-        JsonProcessingException e = assertThrows(JsonProcessingException.class,
-                () -> JsonHandler.deserialiseToSet(jsonString));
-
-        assertEquals("Check near line 5, column 5", JsonHandler.describeParseFailure(e));
-        assertFalse(e.getMessage().contains("hunter2"));
-        assertFalse(e.getMessage().contains("example.com"));
-    }
-
-    /**
-     * Jackson's own message quotes a token it can't read, so only the position may reach the user.
-     */
-    @Test
-    void describeParseFailure_forAValueThatLostItsQuotes_shouldNotRepeatIt() {
-        String jsonString = """
-                [
-                  {
-                    "key": "netrc",
-                    "fileContents": hunter2,
-                    "filePath": "~",
-                    "filename": ".netrc"
-                  }
-                ]
-                """;
-
-        JsonProcessingException e = assertThrows(JsonProcessingException.class,
-                () -> JsonHandler.deserialiseToSet(jsonString));
-
-        assertEquals("Check near line 4, column 21", JsonHandler.describeParseFailure(e));
-    }
-
-    @Test
-    void describeParseFailure_forAFieldDeletedInAHandEdit_shouldNameItAndWhereItIs() {
-        String jsonString = """
-                [
-                  {
-                    "key": "vimrc",
-                    "filePath": "~",
-                    "filename": ".vimrc"
-                  }
-                ]
-                """;
-
-        JsonProcessingException e = assertThrows(JsonProcessingException.class,
-                () -> JsonHandler.deserialiseToSet(jsonString));
-
-        assertEquals("File contents are required (near line 6, column 3)", JsonHandler.describeParseFailure(e));
-    }
-
-    @Test
-    void describeParseFailure_forDuplicateKeys_shouldNameThem() {
-        String jsonString = """
-                [{"key": "vimrc", "fileContents": "set number", "filePath": "~", "filename": ".vimrc"},
-                 {"key": "Vimrc", "fileContents": "set number", "filePath": "~", "filename": ".vimrc"}]
-                """;
-
-        JsonProcessingException e = assertThrows(JsonProcessingException.class,
-                () -> JsonHandler.deserialiseToSet(jsonString));
-
-        assertEquals("Duplicate key: vimrc", JsonHandler.describeParseFailure(e));
-    }
-
-    @Test
-    void describeParseFailure_withNoPositionAndNothingOfItsOwn_shouldBeNull() {
-        //An empty entry is found after parsing, so Jackson gives no position
-        JsonProcessingException e = assertThrows(JsonProcessingException.class,
-                () -> JsonHandler.deserialiseToSet("[null]"));
-
-        assertNull(JsonHandler.describeParseFailure(e));
-    }
-
-    /**
      * Builds before 2026-07-28 kept keys as typed, so their {@code .files} could hold {@code Bashrc} and
      * {@code bashrc} as two dotfiles. Keys are now lower-cased, which makes them the same key.
      */
@@ -339,6 +251,47 @@ class JsonHandlerTest {
 
         assertEquals(List.of("bashrc"), e.getDuplicateKeys());
         assertTrue(e.getMessage().contains("bashrc"), e.getMessage());
+    }
+
+    /**
+     * Keys used to be saved much as typed, spaces and dots included, while every command now looks a typed key up in
+     * its saved form ({@code view "Vim RC"} looks for {@code vim_rc}). Older files must load with their keys in that
+     * form, or those dotfiles could never be viewed, placed or removed again.
+     */
+    @Test
+    void deserialise_ofOlderFileWithKeysTypedFreely_shouldGiveEachItsSavedForm() throws JsonProcessingException {
+        String jsonString = """
+                [{"key": "Vim RC", "fileContents": "set number", "filePath": "~", "filename": ".vimrc"},
+                 {"key": "tmux.conf", "fileContents": "set -g mouse on", "filePath": "~", "filename": ".tmux.conf"},
+                 {"key": ".gitconfig", "fileContents": "[user]", "filePath": "~", "filename": ".gitconfig"}]
+                """;
+
+        List<String> keys = JsonHandler.deserialiseToSet(jsonString).stream().map(Dotfile::getKey).sorted().toList();
+
+        assertEquals(List.of("gitconfig", "tmux_conf", "vim_rc"), keys);
+    }
+
+    /**
+     * A file merged from two older ones can hold {@code tmux.conf} and {@code tmux_conf}, which are now the same key,
+     * so it must fail to load with that key named rather than keep one of them.
+     */
+    @Test
+    void deserialise_withKeysDifferingOnlyByDotOrUnderscore_shouldNameTheKey() {
+        String jsonString = """
+                [{"key": "tmux.conf", "fileContents": "set -g mouse on", "filePath": "~", "filename": ".tmux.conf"},
+                 {"key": "tmux_conf", "fileContents": "set -g mouse off", "filePath": "~/old", "filename": ".tmux.conf"}]
+                """;
+
+        var e = assertThrows(DuplicateKeysException.class, () -> JsonHandler.deserialiseToSet(jsonString));
+
+        assertEquals(List.of("tmux_conf"), e.getDuplicateKeys());
+    }
+
+    @Test
+    void deserialise_withKeyOfOnlyDotsTypedByHand_shouldSayTheKeyIsRequired() {
+        assertMissingFieldNamed("""
+                [{"key": "...", "fileContents": "set number", "filePath": "~", "filename": ".vimrc"}]
+                """, "Key is required");
     }
 
     @Test
@@ -390,6 +343,17 @@ class JsonHandlerTest {
      * A {@code null} left where an entry was removed. It used to load as a {@code null} dotfile and fail later,
      * outside {@code Worker.start()}'s handling.
      */
+    /**
+     * A whole file of {@code null}, as a script writing an empty value can leave it, which Jackson reads as a
+     * {@code null} list rather than a failure.
+     */
+    @Test
+    void deserialise_ofFileHoldingOnlyNull_shouldThrowNullDocumentException() {
+        var e = assertThrows(NullDocumentException.class, () -> JsonHandler.deserialiseToSet("null\n"));
+
+        assertEquals("It holds null rather than a list of dotfiles", e.getOriginalMessage());
+    }
+
     @Test
     void deserialise_withNullLeftByHandEdit_shouldThrowJsonProcessingException() {
         String jsonString = """

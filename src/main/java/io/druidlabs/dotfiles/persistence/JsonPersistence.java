@@ -5,6 +5,7 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -60,5 +61,14 @@ public final class JsonPersistence implements Persistence {
         String jsonString = JsonHandler.serialiseToJsonString(setOfDotfiles);
 
         IOTasks.atomicSave(saveFile, jsonString);
+    }
+
+    @Override
+    public @NotNull Path copyAside(@NotNull String suffix) throws IOException {
+        Path copy = saveFile.resolveSibling(saveFile.getFileName() + suffix);
+
+        //Without REPLACE_EXISTING an existing copy is never overwritten, and links are followed, so a symlinked save
+        //file is copied from the file it points to
+        return Files.copy(saveFile, copy, StandardCopyOption.COPY_ATTRIBUTES);
     }
 }

@@ -13,6 +13,7 @@ import io.druidlabs.dotfiles.Worker;
 import io.druidlabs.dotfiles.config.ConfigOption;
 import io.druidlabs.dotfiles.config.Configuration;
 import io.druidlabs.dotfiles.config.InvalidConfigException;
+import io.druidlabs.dotfiles.constants.FilePaths;
 import io.druidlabs.dotfiles.sync.SyncProvider;
 import io.druidlabs.dotfiles.util.UserNotification;
 import picocli.CommandLine.ArgGroup;
@@ -43,10 +44,11 @@ public final class ConfigCommand extends CommandAction {
         }
 
         if (configuration.isSavingBlocked()) {
-            UserNotification.notifyFailure("The config file could not be read, so configs can't be changed. "
-                    + "Fix or remove it and try again");
+            //The user's file to fix, like a broken save file
+            UserNotification.notifyFailure("The config file '{}' could not be read, so configs can't be changed. "
+                    + "Fix or remove it and try again", FilePaths.CONFIG_FILE);
 
-            return ExitCode.SOFTWARE;
+            return ExitCode.USAGE;
         }
 
         if (action.reset != null) {
@@ -76,8 +78,7 @@ public final class ConfigCommand extends CommandAction {
     }
 
     /**
-     * Prints every config with its current value and description. A hidden config is only listed once it's set
-     * away from its default, so a value that's in use is never invisible.
+     * Prints every config with its current value and description.
      */
     private void listConfigs(@NotNull Configuration configuration) {
         UserNotification.notify("Dotfiles configs");
@@ -85,10 +86,6 @@ public final class ConfigCommand extends CommandAction {
 
         for (ConfigOption option : ConfigOption.values()) {
             String value = configuration.getConfig(option);
-
-            if (option.isHidden() && option.getDefaultValue().equals(value)) {
-                continue;
-            }
 
             UserNotification.notify("{} -> {}: {}", option.getConfigKey(), value, option.getDescription());
         }
@@ -214,7 +211,6 @@ public final class ConfigCommand extends CommandAction {
      */
     private void reportUnknownConfig(@NotNull String key) {
         String supportedKeys = Arrays.stream(ConfigOption.values())
-                .filter(option -> !option.isHidden())
                 .map(ConfigOption::getConfigKey)
                 .collect(Collectors.joining(", "));
 
@@ -222,8 +218,9 @@ public final class ConfigCommand extends CommandAction {
     }
 
     /**
-     * Tells the user that the previous provider's credentials will be revoked on the next sync command, when the
-     * sync provider has just changed away from a real provider. The revoke itself happens there, not here.
+     * Tells the user how to sign out of the previous provider, when the sync provider has just changed away from a real
+     * one. Nothing revokes that login on its own, and {@code logout} works on the provider that's set, so it has to be
+     * set back first. It doesn't check for a stored login, so {@code config} still runs no sync code.
      */
     private void warnIfProviderChanged(@NotNull Configuration configuration, @Nullable String previousProvider) {
         String currentProvider = configuration.getConfig(ConfigOption.SYNC_PROVIDER);
@@ -238,8 +235,9 @@ public final class ConfigCommand extends CommandAction {
             return;
         }
 
-        UserNotification.notify("{}'s credentials will be revoked the next time you run a sync command",
-                oldProvider.getName());
+        UserNotification.notify("Any login to {} is kept. To sign out, set it back with "
+                + "'dotfiles config --set {}:{}' and run 'dotfiles logout'", oldProvider.getName(),
+                ConfigOption.SYNC_PROVIDER.getConfigKey(), oldProvider.getId());
     }
 
     /**

@@ -7,8 +7,10 @@ import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
+import io.druidlabs.dotfiles.Dotfile;
 import io.druidlabs.dotfiles.Worker;
 import io.druidlabs.dotfiles.util.ExceptionUtil;
+import io.druidlabs.dotfiles.util.PathUtil;
 import io.druidlabs.dotfiles.util.UserNotification;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.ExitCode;
@@ -25,27 +27,27 @@ public final class PlaceCommand extends CommandAction {
     @Parameters(index = "0", description = "The key of the file to place")
     String targetKey = null;
 
-    @Option(names = {"-p", "--path"}, description = "Place at this path instead of the saved one. End it with '#' to "
-            + "place in that folder under the saved filename")
+    @Option(names = {"-p", "--path"}, description = "Place at this file, or in this folder under the saved filename")
     String pathOverride = null;
 
-    @Option(names = {"-f"}, description = "Create any missing folders when placing")
+    @Option(names = {"-c", "--create-folders"}, description = "Create any missing folders when placing")
     boolean createMissingDir = false;
 
     @Override
     public Integer call() {
-        if (targetKey == null || targetKey.isBlank()) {
+        String key = targetKey == null ? "" : sanitiseKey(targetKey);
+
+        //Checked after sanitiseKey, since a key such as '...' is blank only in its saved form
+        if (key.isBlank()) {
             UserNotification.notifyFailure("I cannot identify file to place without its key");
 
             return ExitCode.USAGE;
         }
 
-        String key = sanitiseKey(targetKey);
-
-        var dotfile = Worker.getDotfile(key);
+        Dotfile dotfile = Worker.getDotfile(key);
 
         if (dotfile == null) {
-            UserNotification.notifyFailure("File with key '{}' not found", key);
+            notifyKeyNotFound(key);
 
             return ExitCode.USAGE;
         }
@@ -56,7 +58,8 @@ public final class PlaceCommand extends CommandAction {
 
         // Checked before asking, so the user never answers yes to something that can only fail
         if (folder != null && Files.exists(folder) && !Files.isDirectory(folder)) {
-            UserNotification.notifyFailure("Cannot place '{}' in '{}', that's a file, not a folder", filePath.getFileName(), folder);
+            UserNotification.notifyFailure("Cannot place '{}' in '{}' because that's a file, not a folder",
+                    filePath.getFileName(), folder);
 
             return ExitCode.USAGE;
         }
@@ -64,19 +67,20 @@ public final class PlaceCommand extends CommandAction {
         boolean folderMissing = folder != null && Files.notExists(folder);
 
         if (folderMissing && !createMissingDir) {
-            UserNotification.notifyFailure("The folder '{}' doesn't exist, add '-f' to create it", folder);
+            UserNotification.notifyFailure("The folder '{}' doesn't exist, add '-c' to create it", folder);
 
             return ExitCode.USAGE;
         }
 
         if (Files.isDirectory(filePath)) {
-            UserNotification.notifyFailure("Cannot place '{}' at '{}', that's a folder", dotfile.getFilename(), filePath);
+            UserNotification.notifyFailure("Cannot place '{}' at '{}' because that's a folder, not a file",
+                    dotfile.getFilename(), filePath);
 
             if (pathOverride == null) {
                 UserNotification.notifyFailure("Use '-p' to place it somewhere else");
 
             } else {
-                UserNotification.notifyFailure("End the path with '#' to place '{}' inside that folder", dotfile.getFilename());
+                UserNotification.notifyFailure("Give '-p' the path of the file to place it under another name");
             }
 
             return ExitCode.USAGE;
@@ -87,7 +91,8 @@ public final class PlaceCommand extends CommandAction {
         String question;
 
         if (overwriting) {
-            question = interpolate("File '{}' already exists, this operation will overwrite it. Are you sure?", filePath);
+            question = interpolate("File '{}' already exists, this operation will overwrite it. Are you sure?",
+                    filePath);
 
         } else if (folderMissing) {
             question = interpolate("I am about to create {} in '{}', along with any missing folders, continue?",
@@ -102,8 +107,8 @@ public final class PlaceCommand extends CommandAction {
 
             // Only when it was the saved file being overwritten, since that's the file 'update' reads
             if (overwriting && pathOverride == null) {
-                UserNotification.notify("Hint: Run 'dotfiles update {}' to update the contents of this file and then you can safely overwrite",
-                        dotfile.getKey());
+                UserNotification.notify("Hint: Run 'dotfiles update {}' to update the contents of this file " +
+                        "and then you can safely overwrite", dotfile.getKey());
             }
 
             return ExitCode.OK;
@@ -119,8 +124,8 @@ public final class PlaceCommand extends CommandAction {
             placeFile(dotfile.getFileContents(), filePath);
 
         } catch (IOException e) {
-
-            String message = ExceptionUtil.describeIOFailure(e, "Oof tough luck, something bad happened while placing file: {}",
+            String message = ExceptionUtil.describeIOFailure(e,
+                    "Oof tough luck, something bad happened while placing file: {}",
                     "Oof tough luck, something bad happened while placing file");
 
             UserNotification.notifyFailure(message);
@@ -146,7 +151,6 @@ public final class PlaceCommand extends CommandAction {
             Files.createFile(file);
 
         } catch (FileAlreadyExistsException _) {
-            LOGGER.debug("File '{}' already exists, overwriting", file);
         }
 
         Files.writeString(file, contents);
@@ -155,8 +159,11 @@ public final class PlaceCommand extends CommandAction {
     }
 
     /**
-     * Works out where to place the file. Without {@code -p} it is the saved path. A trailing {@code #} places the
-     * saved filename in the given folder. A relative path is resolved against the current folder.
+     * Works out where to place the file, the way {@code cp} treats its destination. Without {@code -p} it is the saved
+     * path. A {@code -p} naming an existing folder ({@code .} included), or ending in a separator, places the saved
+     * filename inside it; anything else is the path of the file itself. A relative path is resolved against the
+     * current folder. A {@code -p} ending in a separator that's a file, or a folder that's missing without {@code -c},
+     * is then refused by the checks on the file's folder, as {@code cp} refuses it.
      *
      * @param def the saved path.
      * @return the path to place the file at.
@@ -166,14 +173,13 @@ public final class PlaceCommand extends CommandAction {
             return def;
         }
 
-        String stringPath = sanitise(pathOverride);
+        Path path = Path.of(sanitise(pathOverride));
 
-        if (stringPath.endsWith("#")) {
-            String pathWithoutHash = stringPath.substring(0, stringPath.length() - 1);
-
-            return Path.of(pathWithoutHash).resolve(def.getFileName());
+        //Checked on the typed text, since sanitise drops the separator: '~/missing/' would otherwise be a file
+        if (Files.isDirectory(path) || PathUtil.endsWithSeparator(pathOverride)) {
+            return path.resolve(def.getFileName());
         }
 
-        return Path.of(stringPath);
+        return path;
     }
 }

@@ -2,8 +2,8 @@ package io.druidlabs.dotfiles.commands;
 
 import io.druidlabs.dotfiles.Worker;
 import io.druidlabs.dotfiles.util.UserNotification;
-import picocli.CommandLine;
 import picocli.CommandLine.Command;
+import picocli.CommandLine.ExitCode;
 import picocli.CommandLine.Parameters;
 
 /**
@@ -18,32 +18,35 @@ public final class RemoveCommand extends CommandAction {
 
     @Override
     public Integer call() {
-        if (key.isBlank()) {
-            UserNotification.notify("It's hard to remove an element whose key I don't know");
-
-            return CommandLine.ExitCode.OK;
-        }
-
         String dotfileKey = sanitiseKey(key);
 
-        UserNotification.notify("I hope it goes without saying that there's no Ctrl-Z for this operation");
+        //Checked after sanitiseKey, since a key such as '...' is blank only in its saved form
+        if (dotfileKey.isBlank()) {
+            UserNotification.notifyFailure("It's hard to remove an element whose key I don't know");
+
+            return ExitCode.USAGE;
+        }
+
+        // Checked before asking, so the user never answers yes to something that can only fail
+        if (Worker.getDotfile(dotfileKey) == null) {
+            notifyKeyNotFound(dotfileKey);
+
+            return ExitCode.USAGE;
+        }
+
+        UserNotification.notify("I hope it goes without saying that there's no Ctrl+Z for this operation");
 
         if (!confirm("Are you sure?")) {
             UserNotification.notify("Remove operation cancelled");
 
-            return CommandLine.ExitCode.OK;
+            return ExitCode.OK;
         }
 
-        boolean removed = Worker.removeDotfile(dotfileKey);
+        Worker.removeDotfile(dotfileKey);
 
-        if (removed) {
-            notifyAndLog("Successfully removed file with key '{}'", dotfileKey);
+        notifyAndLog("Successfully removed file with key '{}'", dotfileKey);
 
-        } else {
-            UserNotification.notify("No saved file found with key '{}'", dotfileKey);
-        }
-
-        return CommandLine.ExitCode.OK;
+        return ExitCode.OK;
     }
 
 }

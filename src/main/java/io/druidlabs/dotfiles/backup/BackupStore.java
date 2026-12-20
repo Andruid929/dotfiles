@@ -3,12 +3,15 @@ package io.druidlabs.dotfiles.backup;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
+import java.nio.charset.CharacterCodingException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.Set;
 
 import io.druidlabs.dotfiles.Dotfile;
 import io.druidlabs.dotfiles.constants.FilePaths;
+import io.druidlabs.dotfiles.exceptions.BackupDamagedException;
 import io.druidlabs.dotfiles.exceptions.BlankValueException;
 import io.druidlabs.dotfiles.io.IOTasks;
 import io.druidlabs.dotfiles.transformer.HashHandler;
@@ -82,6 +85,40 @@ public final class BackupStore {
         IOTasks.atomicSave(pathFor(hash), canonical);
 
         return hash;
+    }
+
+    /**
+     * Reads a backup back and checks it's what was backed up: its bytes must be UTF-8 and hash to its name (plan §3).
+     * Any change fails, even one that leaves the same dotfiles, such as a reformat or a newline an editor added, since
+     * the file was written as exactly the canonical text the hash was taken from. Nothing is parsed here, so the text
+     * returned is exactly what was checked, ready to upload as it is or to parse with
+     * {@link JsonHandler#deserialiseToSet}.
+     *
+     * @param hash the hash of the backup to read.
+     * @return the backup's canonical text.
+     * @throws BlankValueException      if the hash is blank.
+     * @throws IllegalArgumentException if it isn't 64 lower-case hex characters.
+     * @throws NoSuchFileException      if there's no backup with that hash.
+     * @throws BackupDamagedException   if the backup isn't UTF-8 or doesn't hash to its name.
+     * @throws IOException              if the backup can't be read.
+     */
+    public @NotNull String read(@NotNull String hash) throws IOException {
+        Path backupFile = pathFor(hash);
+
+        String canonical;
+
+        try {
+            canonical = Files.readString(backupFile);
+
+        } catch (CharacterCodingException e) {
+            throw new BackupDamagedException(hash, e);
+        }
+
+        if (!HashHandler.hash(canonical).equals(hash)) {
+            throw new BackupDamagedException(hash, null);
+        }
+
+        return canonical;
     }
 
     /**

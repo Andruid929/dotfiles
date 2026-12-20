@@ -147,6 +147,17 @@ class SyncSnapshotIOTest {
         }
     }
 
+    /**
+     * Jackson reads a document of only {@code null} as {@code null}, which {@code Optional.of} turned into a
+     * {@code NullPointerException} that escaped every sync command.
+     */
+    @Test
+    void readSnapshot_ofFileHoldingOnlyNull_shouldThrowJsonProcessingException() throws IOException {
+        Files.writeString(syncFile, "null\n");
+
+        assertThrows(JsonProcessingException.class, () -> snapshotIO.readSnapshot(syncFile));
+    }
+
     @Test
     void readSnapshot_withEndOfOlderSnapshotLeftAfterIt_shouldThrowJsonProcessingException() throws IOException {
         //A shorter snapshot written over a longer one without truncating. The mapper rejects trailing tokens, since

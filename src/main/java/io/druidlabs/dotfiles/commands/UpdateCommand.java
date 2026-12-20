@@ -1,11 +1,13 @@
 package io.druidlabs.dotfiles.commands;
 
 import static io.github.andruid929.leutils.stringutil.StringFormatter.interpolate;
+import static io.github.andruid929.leutils.stringutil.StringFormatter.interpolateAll;
 
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 
 import io.druidlabs.dotfiles.Dotfile;
@@ -35,35 +37,37 @@ public final class UpdateCommand extends CommandAction {
     @Option(names = {"-p", "--path"}, description = "The new file path")
     String pathString = null;
 
-    @Option(names = "-d", description = "Don't read the saved path whether or not an update happened")
+    @Option(names = {"-d", "--no-read"}, description = "Only change the key or path, without re-reading the file")
     boolean doNotRead = false;
 
     @Override
     public Integer call() {
+        String key = sanitiseKey(targetKey);
 
-        if (targetKey.isBlank()) {
+        //Checked after sanitiseKey, since a key such as '...' is blank only in its saved form
+        if (key.isBlank()) {
             UserNotification.notifyFailure("Key cannot be blank");
 
             return ExitCode.USAGE;
         }
 
         if (isNoOp()) {
-            UserNotification.notifyFailure("Nothing to do");
+            UserNotification.notifyFailure("Nothing to change");
+            UserNotification.notifyFailure("Give -k or -p, or leave out -d to re-read the file");
 
             return ExitCode.USAGE;
         }
 
-        String key = sanitiseKey(targetKey);
-
         Dotfile dotfile = Worker.getDotfile(key);
 
         if (dotfile == null) {
-            UserNotification.notifyFailure("Dotfile with key '{}' not found", key);
+            notifyKeyNotFound(key);
 
             return ExitCode.USAGE;
         }
 
         String k = null;
+
         String[] pathParts = null;
 
         if (newKey != null) {
@@ -81,15 +85,33 @@ public final class UpdateCommand extends CommandAction {
                 k = null;
 
             } else if (Worker.getDotfile(k) != null) {
-                UserNotification.notifyFailure("Dotfile key '{}' already exists", k);
+                notifyKeyTaken(k);
 
                 return ExitCode.USAGE;
             }
         }
 
         if (pathString != null) {
+            //Checked on the typed text, since sanitise drops the separator and '~/missing/' would become a file
+            if (PathUtil.endsWithSeparator(pathString)) {
+                UserNotification.notifyFailure("Cannot use '{}' as the path of '{}' because it ends in a separator, "
+                        + "so it names a folder. Give -p the path of the file itself", pathString.strip(), key);
+
+                return ExitCode.USAGE;
+            }
+
+            Path newPath = Path.of(sanitise(pathString));
+
+            //-p names the file itself, so a folder would leave a dotfile 'place' can never put back
+            if (Files.isDirectory(newPath)) {
+                UserNotification.notifyFailure("Cannot use '{}' as the path of '{}' because that's a folder, "
+                        + "not a file", newPath, key);
+
+                return ExitCode.USAGE;
+            }
+
             try {
-                pathParts = PathUtil.getPathAndFile(Path.of(sanitise(pathString)));
+                pathParts = PathUtil.getPathAndFile(newPath);
 
             } catch (IllegalArgumentException e) {
                 UserNotification.notifyFailure(e.getMessage());
@@ -106,6 +128,7 @@ public final class UpdateCommand extends CommandAction {
 
         if (doNotRead && k == null && pathParts == null) {
             UserNotification.notifyFailure("Nothing to change");
+            UserNotification.notifyFailure("Give -k or -p, or leave out -d to re-read the file");
 
             return ExitCode.USAGE;
         }
@@ -115,30 +138,68 @@ public final class UpdateCommand extends CommandAction {
         if (!doNotRead) {
             Path fileToRead = pathParts == null ? dotfile.getPathToFile() : Path.of(pathParts[0], pathParts[1]);
 
-            String question = interpolate("Update '{}' and replace its saved contents with '{}'?", key, fileToRead);
+            //Only the saved path can be a folder here, since -p was checked above: one put there by hand, or by a build
+            //that let 'update -d -p' take a folder
+            if (Files.isDirectory(fileToRead)) {
+                UserNotification.notifyFailure("Cannot update contents because '{}' is a folder, not a file",
+                        fileToRead);
+                UserNotification.notifyFailure("Use 'dotfiles update {} -p <file>' to read it from a file", key);
 
-            if (confirm(question)) {
-                try {
-                    contents = readContents(fileToRead);
+                return ExitCode.USAGE;
+            }
 
-                } catch (BlankValueException e) {
-                    UserNotification.notifyFailure("{}, cannot update dotfile", e.getMessage());
+            try {
+                contents = readContents(fileToRead);
 
-                    return ExitCode.USAGE;
+            } catch (BlankValueException e) {
+                UserNotification.notifyFailure("{}, cannot update dotfile", e.getMessage());
 
-                } catch (IOException e) {
-                    String message = ExceptionUtil.describeIOFailure(e, "Failed to update contents: {}",
-                            "Failed to update contents, IO error occurred");
+                return ExitCode.USAGE;
 
-                    notifyAndLogFailureWithException(message, e);
+            } catch (NoSuchFileException e) {
+                String message = interpolate("Cannot update contents because the file '{}' does not exist",
+                        fileToRead);
 
-                    return ExitCode.SOFTWARE;
+                notifyAndLogFailure(message);
+
+                //The saved file is gone, rather than a mistyped -p, so say how to point the dotfile somewhere else
+                if (pathParts == null) {
+                    String hint = interpolateAll("Use 'dotfiles update {} -p <file>' to read it from another file, "
+                            + "or 'dotfiles update {} -d -p <file>' to only change where it belongs", key);
+
+                    UserNotification.notifyFailure(hint);
+                }
+
+                return ExitCode.USAGE;
+
+            } catch (IOException e) {
+                String message = ExceptionUtil.describeIOFailure(e, "Failed to update contents because {}",
+                        "Failed to update contents, IO error occurred");
+
+                notifyAndLogFailureWithException(message, e);
+
+                return ExitCode.SOFTWARE;
+            }
+
+            //Nothing would be lost by replacing contents with the same contents, so there's nothing to ask
+            if (contents.equals(dotfile.getFileContents())) {
+                contents = null;
+
+                if (k == null && pathParts == null) {
+                    UserNotification.notify("'{}' is already up to date with '{}'", key, fileToRead);
+
+                    return ExitCode.OK;
                 }
 
             } else {
-                UserNotification.notify("Update cancelled, nothing was changed");
+                String question = interpolate("Update '{}' and replace its saved contents with '{}'?", key,
+                        fileToRead);
 
-                return ExitCode.OK;
+                if (!confirm(question)) {
+                    UserNotification.notify("Update cancelled, nothing was changed");
+
+                    return ExitCode.OK;
+                }
             }
         }
 

@@ -1,6 +1,10 @@
 package io.druidlabs.dotfiles.persistence;
 
+import org.jetbrains.annotations.NotNull;
+
 import java.io.IOException;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.Path;
 import java.util.Set;
 
 import io.druidlabs.dotfiles.Dotfile;
@@ -25,5 +29,17 @@ public interface Persistence {
      * @throws IOException if the save file could not be written.
      */
     void save(Set<Dotfile> setOfDotfiles) throws IOException;
+
+    /**
+     * Copies the save file as it is, whatever it holds, to a new file beside it named after it with the suffix, keeping
+     * its permissions, such as before replacing a save file that won't load. A symlinked save file is copied from the
+     * file it points to, so the copy holds the contents rather than the link.
+     *
+     * @param suffix added to the save file's name, such as {@code .broken-20261218-101500}.
+     * @return the copy.
+     * @throws FileAlreadyExistsException if a file of that name exists, which is never replaced.
+     * @throws IOException                if the copy can't be made.
+     */
+    @NotNull Path copyAside(@NotNull String suffix) throws IOException;
 
 }

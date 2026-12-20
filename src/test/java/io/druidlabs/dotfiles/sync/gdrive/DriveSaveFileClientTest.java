@@ -318,6 +318,86 @@ class DriveSaveFileClientTest {
         assertEquals(2, drive.sent.size());
     }
 
+    // Trash: undoing a first push
+
+    @Test
+    void trash_shouldMoveOnlyTheSaveFileToTheBin() throws SyncException {
+        ScriptedDrive drive = new ScriptedDrive()
+                .answer(ONE_FOLDER)
+                .answer(ONE_SAVE_FILE)
+                .answer("{\"trashed\":true}");
+
+        drive.client().trashSaveFile();
+
+        assertEquals(3, drive.sent.size());
+
+        SentRequest trash = drive.sent.get(2);
+
+        assertEquals("PATCH", trash.method());
+        assertTrue(trash.url().startsWith("https://www.googleapis.com/drive/v3/files/" + FILE_ID + "?"), trash.url());
+        assertTrue(trash.body().contains("\"trashed\":true"), trash.body());
+        assertFalse(trash.url().contains(FOLDER_ID), "The folder should stay, for the next upload to use");
+    }
+
+    @Test
+    void trashWithNoFolder_shouldThrowWithoutTrashingAnything() {
+        ScriptedDrive drive = new ScriptedDrive().answer(NO_FILES);
+
+        SyncException e = assertThrows(SyncException.class, () -> drive.client().trashSaveFile());
+
+        assertEquals("Failed to move the save file on Google Drive to the bin, there is none", e.getMessage());
+        assertEquals(1, drive.sent.size());
+    }
+
+    @Test
+    void trashWithTheSaveFileAlreadyInTheBin_shouldThrowWithoutTrashingAnything() {
+        //Binned by hand since the last fetch
+        ScriptedDrive drive = new ScriptedDrive()
+                .answer(ONE_FOLDER)
+                .answer(NO_FILES);
+
+        assertThrows(SyncException.class, () -> drive.client().trashSaveFile());
+        assertEquals(2, drive.sent.size());
+    }
+
+    @Test
+    void trashWithTwoSaveFiles_shouldStopBeforeTrashingEither() {
+        ScriptedDrive drive = new ScriptedDrive()
+                .answer(ONE_FOLDER)
+                .answer("{\"files\":[{\"id\":\"one\",\"md5Checksum\":\"" + SAVE_FILE_MD5 + "\"},"
+                        + "{\"id\":\"two\",\"md5Checksum\":\"" + SAVE_FILE_MD5 + "\"}]}");
+
+        SyncException e = assertThrows(SyncException.class, () -> drive.client().trashSaveFile());
+
+        assertEquals("Found multiple dotfiles files on Drive, merge or delete the extra one", e.getMessage());
+        assertEquals(2, drive.sent.size());
+    }
+
+    @Test
+    void trashNotConfirmedByDrive_shouldThrow() {
+        ScriptedDrive drive = new ScriptedDrive()
+                .answer(ONE_FOLDER)
+                .answer(ONE_SAVE_FILE)
+                .answer("{}");
+
+        SyncException e = assertThrows(SyncException.class, () -> drive.client().trashSaveFile());
+
+        assertTrue(e.getMessage().contains("didn't confirm it"), e.getMessage());
+    }
+
+    @Test
+    void saveFileDeletedBetweenTheSearchAndTheTrash_shouldSayItWasRemoved() {
+        ScriptedDrive drive = new ScriptedDrive()
+                .answer(ONE_FOLDER)
+                .answer(ONE_SAVE_FILE)
+                .answer(404, driveError(404, "notFound"));
+
+        SyncException e = assertThrows(SyncException.class, () -> drive.client().trashSaveFile());
+
+        assertEquals("Failed to move the save file on Google Drive to the bin because the file was removed from "
+                + "Google Drive in the meantime. Try again", e.getMessage());
+    }
+
     /**
      * A request the client sent.
      *

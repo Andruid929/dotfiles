@@ -1,13 +1,11 @@
 package io.druidlabs.dotfiles.util;
 
-import static io.github.andruid929.leutils.stringutil.StringFormatter.interpolate;
-
 import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonMappingException;
 
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -15,6 +13,7 @@ import java.util.Set;
 
 import io.druidlabs.dotfiles.Dotfile;
 import io.druidlabs.dotfiles.exceptions.DuplicateKeysException;
+import io.druidlabs.dotfiles.exceptions.NullEntriesException;
 
 /**
  * Utility class for checks on a collection of dotfiles before it is used.
@@ -32,14 +31,20 @@ public final class DotfilesUtil {
      * @param dotfileList the dotfiles to check, as read, before anything has dropped duplicates.
      * @return a new, mutable set of the dotfiles.
      * @throws DuplicateKeysException  if more than one dotfile has the same key.
-     * @throws JsonProcessingException if an entry is {@code null}.
+     * @throws NullEntriesException   if any entry is {@code null}, naming each by number.
      */
     @Contract(value = "_ -> new", pure = true)
     public static @NotNull Set<Dotfile> validateDotfiles(@NotNull List<Dotfile> dotfileList) throws JsonProcessingException {
-        int emptyEntry = dotfileList.indexOf(null);
+        List<Integer> nullEntries = new ArrayList<>();
 
-        if (emptyEntry != -1) {
-            throw new JsonMappingException(null, interpolate("Entry {} is empty", emptyEntry + 1));
+        for (int i = 0; i < dotfileList.size(); i++) {
+            if (dotfileList.get(i) == null) {
+                nullEntries.add(i + 1);
+            }
+        }
+
+        if (!nullEntries.isEmpty()) {
+            throw new NullEntriesException(nullEntries);
         }
 
         List<String> duplicateKeys = findDuplicateKeys(dotfileList);

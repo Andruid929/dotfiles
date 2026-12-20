@@ -15,8 +15,13 @@ import io.druidlabs.dotfiles.commands.UpdateCommand;
 import io.druidlabs.dotfiles.commands.ViewCommand;
 import io.druidlabs.dotfiles.commands.sync.LoginCommand;
 import io.druidlabs.dotfiles.commands.sync.LogoutCommand;
+import io.druidlabs.dotfiles.commands.sync.PullCommand;
+import io.druidlabs.dotfiles.commands.sync.PushCommand;
 import io.druidlabs.dotfiles.commands.sync.StatusCommand;
+import io.druidlabs.dotfiles.commands.sync.UndoCommand;
+import io.druidlabs.dotfiles.config.ConfigOption;
 import io.druidlabs.dotfiles.constants.FilePaths;
+import io.druidlabs.dotfiles.sync.SyncProvider;
 import io.druidlabs.dotfiles.util.ManifestVersionProvider;
 import io.druidlabs.dotfiles.util.UserNotification;
 import picocli.CommandLine;
@@ -24,6 +29,8 @@ import picocli.CommandLine.Command;
 import picocli.CommandLine.ExitCode;
 import picocli.CommandLine.IExecutionExceptionHandler;
 import picocli.CommandLine.Option;
+import picocli.CommandLine.ParseResult;
+import picocli.CommandLine.RunLast;
 
 /**
  * The main entry point for the Dotfiles application.
@@ -45,7 +52,10 @@ import picocli.CommandLine.Option;
                 ConfigCommand.class,
                 LoginCommand.class,
                 LogoutCommand.class,
-                StatusCommand.class
+                StatusCommand.class,
+                PushCommand.class,
+                PullCommand.class,
+                UndoCommand.class
         }
 )
 public class Main implements Runnable {
@@ -85,11 +95,17 @@ public class Main implements Runnable {
             IExecutionExceptionHandler exceptionHandler = executionExceptionHandler(unhandledExceptionLogger);
 
             var commandLine = new CommandLine(new Main())
-                    .setExecutionExceptionHandler(exceptionHandler);
+                    .setExecutionExceptionHandler(exceptionHandler)
+                    .setExecutionStrategy(Main::executeUnlessSaveFileBroken);
 
             exitCode = commandLine.execute(args);
 
-            Worker.dismiss();
+            //A save that failed lost the command's changes, so the run failed whatever the command returned
+            int saveExitCode = Worker.dismiss();
+
+            if (saveExitCode != ExitCode.OK) {
+                exitCode = saveExitCode;
+            }
 
         } catch (Exception e) {
             exitCode = ExitCode.SOFTWARE;
@@ -100,6 +116,31 @@ public class Main implements Runnable {
         }
 
         System.exit(exitCode);
+    }
+
+    /**
+     * Runs the parsed command, unless the save file's contents are broken and the command would use the dotfiles
+     * ({@link BrokenSaveFile#mayRun}): then it says why the file can't be loaded and what to do, and exits
+     * {@link ExitCode#USAGE} before the command runs, since fixing or replacing the file is the user's call.
+     *
+     * @param parseResult the parsed command line.
+     * @return the exit code.
+     */
+    private static int executeUnlessSaveFileBroken(@NotNull ParseResult parseResult) {
+        String brokenSaveFileMessage = Worker.getBrokenSaveFileMessage();
+
+        if (brokenSaveFileMessage != null && !BrokenSaveFile.mayRun(parseResult)) {
+            String providerId = Worker.getConfiguration().getConfig(ConfigOption.SYNC_PROVIDER);
+
+            UserNotification.notifyFailure(brokenSaveFileMessage);
+            SyncProvider provider = SyncProvider.fromString(providerId);
+
+            UserNotification.notifyFailure(BrokenSaveFile.wayOut(FilePaths.SAVE_FILE, provider));
+
+            return ExitCode.USAGE;
+        }
+
+        return new RunLast().execute(parseResult);
     }
 
     /**
@@ -127,6 +168,6 @@ public class Main implements Runnable {
      */
     @Override
     public void run() {
-        System.out.println("Missing action, run with -h to see help");
+        UserNotification.notify("Missing command action, run 'dotfiles --help' to see available actions");
     }
 }

@@ -24,6 +24,7 @@ public final class ListCommand extends CommandAction {
 
         if (loadedDotfiles.isEmpty()) {
             UserNotification.notify("Nothing to see here... yet");
+            UserNotification.notify("Use 'dotfiles save -f <file>' to save one");
 
             return ExitCode.OK;
         }
@@ -42,11 +43,14 @@ public final class ListCommand extends CommandAction {
         keyWidth = Math.max(keyWidth, 3);
 
         String format = "%-5s %-" + keyWidth + "s  %s";
+
         UserNotification.notify(format.formatted("Num", "Key", "Filepath"));
         UserNotification.notify(format.formatted("---", "---", "--------"));
 
         for (Dotfile dotfile : sortedDotfiles) {
-            UserNotification.notify(format.formatted(++count, dotfile.getKey(), dotfile.getPathToFile()));
+            String formatted = format.formatted(++count, dotfile.getKey(), dotfile.getPathToFile());
+
+            UserNotification.notify(formatted);
         }
 
         return ExitCode.OK;

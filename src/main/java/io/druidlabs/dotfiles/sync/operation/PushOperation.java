@@ -1,23 +1,14 @@
 package io.druidlabs.dotfiles.sync.operation;
 
-import static io.github.andruid929.leutils.stringutil.StringFormatter.interpolate;
-
 import com.fasterxml.jackson.core.JsonProcessingException;
 
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
-import org.jetbrains.annotations.Nullable;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
 
 import io.druidlabs.dotfiles.Dotfile;
@@ -25,8 +16,6 @@ import io.druidlabs.dotfiles.backup.BackupStore;
 import io.druidlabs.dotfiles.backup.SyncOperation;
 import io.druidlabs.dotfiles.backup.UndoRecord;
 import io.druidlabs.dotfiles.constants.FilePaths;
-import io.druidlabs.dotfiles.persistence.SyncSnapshotIO;
-import io.druidlabs.dotfiles.sync.FetchResult;
 import io.druidlabs.dotfiles.sync.RemoteStore;
 import io.druidlabs.dotfiles.sync.SyncProvider;
 import io.druidlabs.dotfiles.sync.exceptions.RemoteUnreadableException;
@@ -40,17 +29,21 @@ import io.druidlabs.dotfiles.transformer.JsonHandler;
 import io.druidlabs.dotfiles.util.ExceptionUtil;
 
 /**
- * Pushes this machine's dotfiles to a {@link RemoteStore}, in two steps so the command can ask the user in between:
- * {@link #prepare} only reads, and works out whether the push uploads, has nothing to do or needs the user to choose;
- * executing it then writes. Nothing here talks to the user: problems come back as exceptions or warnings for the
- * command to show.
+ * Pushes this machine's dotfiles to a {@link RemoteStore}, in two steps so the command can decide in between whether a
+ * conflict stops it: {@link #prepare} only reads, and works out whether the push uploads, has nothing to do or is a
+ * conflict; executing it then writes. Nothing here talks to the user: problems come back as exceptions or warnings
+ * for the command to show. The comparison and the {@code .sync} handling are shared with {@link PullOperation}
+ * ({@link SyncComparison}, {@link SyncRecorder}).
  * <p>
  * The dotfiles, the {@code .sync} file and the backup store are all passed in, so tests run it against a fake store
  * and a temporary folder, never {@code Worker} or the real app folder.
  */
 public final class PushOperation {
 
-    private static final Logger logger = LoggerFactory.getLogger(PushOperation.class);
+    /**
+     * The operation's name, for the messages shared with pull.
+     */
+    private static final String OPERATION = "push";
 
     /**
      * Where the remote save file is read from and uploaded to.
@@ -63,14 +56,9 @@ public final class PushOperation {
     private final BackupStore backupStore;
 
     /**
-     * The {@code .sync} file.
+     * Reads and writes {@code .sync}, and deletes backups it no longer names.
      */
-    private final Path snapshotPath;
-
-    /**
-     * Reads and writes {@link #snapshotPath}.
-     */
-    private final SyncSnapshotIO snapshotIO;
+    private final SyncRecorder recorder;
 
     /**
      * Gives the time recorded in the undo record.
@@ -90,10 +78,9 @@ public final class PushOperation {
                          @NotNull Clock clock) {
         this.remoteStore = remoteStore;
         this.backupStore = backupStore;
-        this.snapshotPath = snapshotPath;
         this.clock = clock;
 
-        this.snapshotIO = new SyncSnapshotIO();
+        this.recorder = new SyncRecorder(snapshotPath, backupStore);
     }
 
     /**
@@ -115,7 +102,7 @@ public final class PushOperation {
      * <p>
      * A {@code .sync} that can't be read, damaged or not, is a warning and counts as no snapshot, as does one taken
      * with another provider (silently, since switching providers is normal). With no snapshot the result is at worst
-     * a conflict the user is asked about, never a silent overwrite.
+     * a conflict, never a silent overwrite.
      *
      * @param localDotfiles this machine's dotfiles.
      * @return what was found, for the command to act on and executing the push to use.
@@ -132,77 +119,16 @@ public final class PushOperation {
             throw new IllegalArgumentException("Local dotfiles are required to push");
         }
 
-        SyncProvider currentProvider = remoteStore.getSyncProvider();
-
-        SyncSnapshot snapshot = null;
-
-        List<String> warnings = new ArrayList<>();
-
-        try {
-            Optional<SyncSnapshot> optionalSnapshot = snapshotIO.readSnapshot(snapshotPath);
-
-            if (optionalSnapshot.isPresent()) {
-                SyncSnapshot savedSnapshot = optionalSnapshot.get();
-
-                if (currentProvider.getId().equals(savedSnapshot.providerId())) {
-                    snapshot = savedSnapshot;
-                }
-            }
-
-        } catch (IOException e) {
-            String warning;
-
-            if (e instanceof JsonProcessingException) {
-                warning = "Couldn't read the sync record because it is damaged, so this push is treated as a first sync";
-
-            } else {
-                warning = ExceptionUtil.describeIOFailure(e,
-                        "Couldn't read the sync record because {}, so this push is treated as a first sync",
-                        "Couldn't read the sync record, so this push is treated as a first sync");
-            }
-
-            warnings.add(warning);
-        }
-
-        String snapshotHash = (snapshot == null) ? null : snapshot.hash();
-
+        //Serialised once: the upload sends this exact text, so what's recorded is what was sent
         String localDotfilesCanonical = JsonHandler.canonicalSerialiseToJsonString(localDotfiles);
 
         String localDotfilesHash = HashHandler.hash(localDotfilesCanonical);
 
-        FetchResult remoteFetchResult = remoteStore.fetch().orElse(null);
+        SyncComparison comparison = SyncComparison.compare(remoteStore, recorder, localDotfiles, localDotfilesHash,
+                OPERATION);
 
-        Set<Dotfile> remoteDotfiles;
-
-        String remoteHash;
-
-        if (remoteFetchResult == null) {
-            remoteDotfiles = null;
-
-            remoteHash = null;
-
-        } else {
-            String remoteContent = remoteFetchResult.content();
-
-            try {
-                remoteDotfiles = JsonHandler.deserialiseToSet(remoteContent);
-
-            } catch (JsonProcessingException e) {
-                String message = remoteUnreadableMessage(e, currentProvider);
-
-                throw new RemoteUnreadableException(message, e);
-            }
-
-            remoteHash = HashHandler.hashDotfiles(remoteDotfiles);
-        }
-
-        SyncState syncState = SyncState.of(localDotfilesHash, remoteHash, snapshotHash);
-
-        SyncDifferences syncDifferences = SyncDifferences.of(localDotfiles,
-                Objects.requireNonNullElse(remoteDotfiles, Set.of()));
-
-        return new PreparedPush(syncState, syncDifferences, localDotfilesCanonical, localDotfilesHash,
-                remoteDotfiles, snapshot, warnings);
+        return new PreparedPush(comparison.syncState(), comparison.differences(), localDotfilesCanonical,
+                localDotfilesHash, comparison.remoteDotfiles(), comparison.snapshot(), comparison.warnings());
     }
 
     /**
@@ -215,15 +141,16 @@ public final class PushOperation {
      *     {@code .sync} with an undo record, then deletes the backup the old {@code .sync} named, unless it's the same
      *     file as the new one.</li>
      * </ul>
-     * Whether a conflict should be pushed at all, by asking the user or through {@code --force}, is the caller's
-     * decision: this pushes whatever it's given.
+     * Whether a conflict should be pushed at all ({@code --force}) is the caller's decision: this pushes whatever it's
+     * given.
      * <p>
      * The writes are ordered so a failure at any point leaves {@code .sync} true, with its undo record naming a backup
      * that exists: a backup is deleted only once the {@code .sync} on disk no longer names it. The worst a failure
      * leaves behind is a backup nothing uses.
      * <p>
      * The remote isn't fetched again. What's backed up is what {@code prepare} fetched, so a push from another machine
-     * in between, such as while the user answers the prompt, is overwritten and kept in no backup.
+     * between that fetch and the upload is overwritten and kept in no backup. The window is only the time between the
+     * two calls, since nothing waits for the user in between.
      *
      * @param preparedPush what {@link #prepare} found.
      * @return what was done.
@@ -250,14 +177,9 @@ public final class PushOperation {
 
         SyncSnapshot oldSnapshot = preparedPush.getSnapshot();
 
-        //The backup the current .sync names, which must survive until a new .sync replaces it
-        String oldBackupHash = backupHashOf(oldSnapshot);
-
         if (syncState == SyncState.UNRECORDED_MATCH) {
-            var newSnapshot = new SyncSnapshot(syncProvider.getId(), preparedPush.getLocalDotfilesHash(), null);
-
             try {
-                snapshotIO.saveSnapshot(snapshotPath, newSnapshot);
+                recorder.recordMatch(syncProvider, preparedPush.getLocalDotfilesHash(), oldSnapshot);
 
             } catch (IOException e) {
                 String message = ExceptionUtil.describeIOFailure(e,
@@ -267,13 +189,11 @@ public final class PushOperation {
                 throw new SyncRecordNotSavedException(message, e);
             }
 
-            //The new record has no undo, so nothing refers to the old backup any more
-            if (oldBackupHash != null) {
-                deleteBackupQuietly(oldBackupHash);
-            }
-
             return PushResult.RECORDED;
         }
+
+        //The backup the current .sync names, which must survive until a new .sync replaces it
+        String oldBackupHash = SyncRecorder.backupHashOf(oldSnapshot);
 
         //1. Back up what the upload is about to replace. No remote file means nothing to back up
         Set<Dotfile> remoteDotfiles = preparedPush.getRemoteDotfiles();
@@ -289,7 +209,7 @@ public final class PushOperation {
         } catch (SyncException e) {
             //The remote is unchanged, so the new backup is a leftover, unless it's the file the current .sync names
             if (backupHash != null && !backupHash.equals(oldBackupHash)) {
-                deleteBackupQuietly(backupHash);
+                recorder.deleteBackupQuietly(backupHash);
             }
 
             throw e;
@@ -303,7 +223,7 @@ public final class PushOperation {
         var newSnapshot = new SyncSnapshot(syncProvider.getId(), preparedPush.getLocalDotfilesHash(), undo);
 
         try {
-            snapshotIO.saveSnapshot(snapshotPath, newSnapshot);
+            recorder.save(newSnapshot);
 
         } catch (IOException e) {
             //The old .sync stays, so its backup stays too, and the new backup is kept as the only copy of what the
@@ -320,27 +240,10 @@ public final class PushOperation {
 
         //4. Nothing refers to the old backup any more, unless it's the same file as the new one
         if (oldBackupHash != null && !oldBackupHash.equals(backupHash)) {
-            deleteBackupQuietly(oldBackupHash);
+            recorder.deleteBackupQuietly(oldBackupHash);
         }
 
         return PushResult.UPLOADED;
-    }
-
-    /**
-     * Gets the backup a snapshot's undo record names.
-     *
-     * @param snapshot the snapshot, or {@code null} if there's no usable one.
-     * @return the backup's hash, or {@code null} if there's no snapshot, it has no undo record, or the record names no
-     * backup (a first push).
-     */
-    private static @Nullable String backupHashOf(@Nullable SyncSnapshot snapshot) {
-        if (snapshot == null) {
-            return null;
-        }
-
-        UndoRecord undo = snapshot.undo();
-
-        return (undo == null) ? null : undo.backupHash();
     }
 
     /**
@@ -366,43 +269,5 @@ public final class PushOperation {
 
             throw new SyncException(message, e);
         }
-    }
-
-    /**
-     * Deletes a backup that nothing refers to any more. A failure is only logged: the file is a leftover, and nothing
-     * the user needs depends on it.
-     *
-     * @param hash the backup's hash.
-     */
-    private void deleteBackupQuietly(@NotNull String hash) {
-        try {
-            backupStore.delete(hash);
-
-        } catch (IOException e) {
-            logger.error("Failed to delete the backup {}", hash, e);
-        }
-    }
-
-    /**
-     * Builds the message for a remote save file that can't be read, through
-     * {@link JsonHandler#describeParseFailure}, so it says where the file breaks without quoting any of it: the file
-     * can hold secrets such as a saved {@code .netrc}.
-     *
-     * @param e        why the file couldn't be read.
-     * @param provider the provider the file is on.
-     * @return the message to show the user.
-     */
-    private static @NotNull String remoteUnreadableMessage(@NotNull JsonProcessingException e, @NotNull SyncProvider provider) {
-        String providerName = provider.getName();
-
-        String reason = JsonHandler.describeParseFailure(e);
-
-        if (reason != null) {
-            return interpolate("Failed to read the dotfiles on {}. {}. Fix or delete the save file on {}, then push "
-                    + "again", providerName, reason, providerName);
-        }
-
-        return interpolate("Failed to read the dotfiles on {} because the save file isn't valid. Fix or delete it on "
-                + "{}, then push again", providerName, providerName);
     }
 }

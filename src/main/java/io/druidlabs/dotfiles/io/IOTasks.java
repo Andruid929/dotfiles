@@ -7,15 +7,19 @@ import static io.druidlabs.dotfiles.constants.FilePaths.SAVE_FILE;
 
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 
+import java.io.EOFException;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.FileStore;
 import java.nio.file.FileSystem;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -35,6 +39,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Stream;
 
+import io.druidlabs.dotfiles.constants.Names;
 import io.druidlabs.dotfiles.util.LoggerUtil;
 
 /**
@@ -42,6 +47,12 @@ import io.druidlabs.dotfiles.util.LoggerUtil;
  * Handles creation and deletion of application folders and files.
  */
 public final class IOTasks {
+
+    /**
+     * How many bytes {@link #readLastLines} reads at a time while scanning backwards: the same 8 KB block GNU
+     * {@code tail} uses, small enough to keep and large enough that a log needs few reads.
+     */
+    private static final int READ_BLOCK_SIZE = 8192;
 
     private IOTasks() {
         //Utility classes cannot be instantiated
@@ -196,11 +207,30 @@ public final class IOTasks {
         return path.resolveSibling(path.getFileName() + ".tmp");
     }
 
+    /**
+     * Saves {@code content} as UTF-8 so that a crash or power cut leaves the old file or the new one, never part of
+     * each: it's written to {@link #tempFileFor} beside the target, forced to disk, then moved over the target. A
+     * symlinked target is saved through to the file it points to, keeping the link, and the target's POSIX permissions
+     * are kept. A target that exists but isn't writable is refused, on every system (2026-12-20).
+     *
+     * @param path    the file to save. Its folder must exist.
+     * @param content what to save.
+     * @throws AccessDeniedException if {@code path} exists but is read-only. Nothing is written.
+     * @throws NoSuchFileException   if {@code path} is a symlink to nothing.
+     * @throws IOException           if the content couldn't be written or moved into place. The target is unchanged.
+     */
     public static void atomicSave(@NotNull Path path, @NotNull String content) throws IOException {
         //The move replaces whatever is at the path, so a symlink would become a regular file. Save to the file it
-        //points to instead, with the temp file beside that. A link tp nothing throws NoSuchFileException
+        //points to instead, with the temp file beside that. A link to nothing throws NoSuchFileException
         if (Files.isSymbolicLink(path)) {
             path = path.toRealPath();
+        }
+
+        //A read-only file is the user saying "don't change this". Windows refuses the move over one anyway, but Linux
+        //and macOS would replace it, since a rename only needs the folder's write permission, so refuse it everywhere
+        //before writing anything
+        if (Files.exists(path) && !Files.isWritable(path)) {
+            throw new AccessDeniedException(path.toString(), null, "the file is read-only");
         }
 
         Path tempFile = tempFileFor(path);
@@ -241,6 +271,133 @@ public final class IOTasks {
             }
 
             throw e;
+        }
+    }
+
+    /**
+     * Finds the copies {@code pull --force} kept of a broken save file: the regular files beside it named like it
+     * plus {@link Names#BROKEN_COPY_SUFFIX}. A link or folder with such a name isn't one, since only regular files are
+     * ever made, so deleting what this returns never follows a link out of the folder.
+     *
+     * @param saveFile the save file.
+     * @return the copies, sorted by name, so oldest first; empty if there are none. The list is unmodifiable.
+     * @throws IOException if the save file's folder can't be read.
+     */
+    public static @NotNull @Unmodifiable List<Path> brokenCopiesOf(@NotNull Path saveFile) throws IOException {
+        String prefix = saveFile.getFileName() + Names.BROKEN_COPY_SUFFIX;
+
+        try (Stream<Path> files = Files.list(saveFile.toAbsolutePath().getParent())) {
+            return files.filter(file -> file.getFileName().toString().startsWith(prefix))
+                    .filter(file -> Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS))
+                    .sorted()
+                    .toList();
+        }
+    }
+
+    /**
+     * Reads the last lines of a text file, the way {@code tail -n} does: it scans backwards from the end in blocks,
+     * counting newline bytes until it knows where the last {@code count} lines start, then reads from there to the
+     * end and decodes it as UTF-8 in one go. Only the end of the file is read, however long it is.
+     * <p>
+     * Scanning bytes is safe because a newline byte is never part of a multi-byte UTF-8 character, and the decoding
+     * always starts at the beginning of the file or just after a newline, so never in the middle of a character.
+     * Blank lines count as lines, a final newline doesn't start an empty last line, and {@code \r\n} line endings are
+     * read like {@code \n}.
+     *
+     * @param path  the file to read.
+     * @param count how many lines to read from the end, at least 1.
+     * @return the last {@code count} lines in the order they appear in the file, or every line if the file has fewer;
+     * empty for an empty file. The list is unmodifiable.
+     * @throws IllegalArgumentException if {@code count} is less than 1.
+     * @throws EOFException             if the file got shorter while it was being read.
+     * @throws IOException              if the file can't be read.
+     */
+    public static @NotNull @Unmodifiable List<String> readLastLines(@NotNull Path path, int count) throws IOException {
+        if (count < 1) {
+            throw new IllegalArgumentException("The number of lines must be at least 1, but was " + count);
+        }
+
+        try (FileChannel channel = FileChannel.open(path, StandardOpenOption.READ)) {
+            long size = channel.size();
+
+            long start = findStartOfLastLines(channel, size, count);
+
+            ByteBuffer lastLines = ByteBuffer.allocate(Math.toIntExact(size - start));
+
+            readFully(channel, lastLines, start);
+
+            lastLines.flip();
+
+            return StandardCharsets.UTF_8.decode(lastLines)
+                    .toString()
+                    .lines()
+                    .toList();
+        }
+    }
+
+    /**
+     * Scans {@code channel} backwards from the end, a block at a time, for the newline that comes just before the
+     * last {@code count} lines. The file's final newline is skipped, since it ends the last line rather than starting
+     * a new one.
+     *
+     * @param channel the open file.
+     * @param size    the file's size, read once so every block agrees on where the end is.
+     * @param count   how many lines to find, at least 1.
+     * @return the position of the first byte of those lines, or 0 if the file has no more lines than that.
+     * @throws IOException if a block can't be read.
+     */
+    private static long findStartOfLastLines(@NotNull FileChannel channel, long size, int count) throws IOException {
+        ByteBuffer block = ByteBuffer.allocate(READ_BLOCK_SIZE);
+
+        long end = size;
+
+        int newlinesFound = 0;
+
+        while (end > 0) {
+            long blockStart = Math.max(0, end - READ_BLOCK_SIZE);
+
+            block.clear().limit((int) (end - blockStart));
+
+            readFully(channel, block, blockStart);
+
+            for (int i = block.limit() - 1; i >= 0; i--) {
+                long position = blockStart + i;
+
+                if (block.get(i) != '\n' || position == size - 1) {
+                    continue;
+                }
+
+                newlinesFound++;
+
+                if (newlinesFound == count) {
+                    return position + 1;
+                }
+            }
+
+            end = blockStart;
+        }
+
+        return 0;
+    }
+
+    /**
+     * Fills {@code buffer} from {@code channel}, starting at {@code position}, looping because a single read can
+     * return fewer bytes than asked for. The channel's own position isn't used or moved.
+     *
+     * @param channel  the open file.
+     * @param buffer   the buffer to fill, from its position to its limit.
+     * @param position where in the file to start reading.
+     * @throws EOFException if the file ends before the buffer is full, such as when it got shorter while being read.
+     * @throws IOException  if the read fails.
+     */
+    private static void readFully(@NotNull FileChannel channel, @NotNull ByteBuffer buffer, long position)
+            throws IOException {
+        while (buffer.hasRemaining()) {
+            int read = channel.read(buffer, position + buffer.position());
+
+            if (read == -1) {
+                throw new EOFException("The file got shorter while it was being read");
+            }
         }
     }
 

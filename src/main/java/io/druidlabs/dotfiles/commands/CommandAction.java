@@ -10,6 +10,7 @@ import java.nio.file.Path;
 import java.util.Scanner;
 import java.util.concurrent.Callable;
 
+import io.druidlabs.dotfiles.util.KeyUtil;
 import io.druidlabs.dotfiles.util.PathUtil;
 import io.druidlabs.dotfiles.util.UserNotification;
 import picocli.CommandLine.Option;
@@ -48,15 +49,17 @@ public abstract class CommandAction implements Callable<Integer> {
     }
 
     /**
-     * Trims a key given by the user and replaces each run of whitespace inside it with {@code _}. Every command that
-     * takes a key must use this, so the same input always finds the same dotfile.
+     * Puts a key given by the user in the form {@link io.druidlabs.dotfiles.Dotfile} saves keys in
+     * ({@link KeyUtil#normalise}: no dots or whitespace at either end, each run of them inside as {@code _}, lower
+     * case), so messages show a key as it's saved. Every command that takes a key must use this, so the same input
+     * always finds the same dotfile, and {@code -k .tmux.conf} gives the same key as a {@code save} that makes it from
+     * the filename.
      *
      * @param key the key to sanitise.
      * @return the sanitised key, blank if {@code key} was blank.
      */
     protected final @NotNull String sanitiseKey(@NotNull String key) {
-        return key.trim()
-                .replaceAll("\\s+", "_");
+        return KeyUtil.normalise(key);
     }
 
     /**
@@ -90,6 +93,27 @@ public abstract class CommandAction implements Callable<Integer> {
                 }
             }
         }
+    }
+
+    /**
+     * Tells the user no dotfile is saved under {@code key} and how to see the keys that are, worded the same by every
+     * command that looks a key up. The caller exits {@code USAGE}.
+     *
+     * @param key the key as looked up, after {@link #sanitiseKey}.
+     */
+    protected final void notifyKeyNotFound(@NotNull String key) {
+        UserNotification.notifyFailure("No dotfile is saved under '{}'", key);
+        UserNotification.notifyFailure("Use 'dotfiles list' to see the saved keys");
+    }
+
+    /**
+     * Tells the user a dotfile is already saved under {@code key}, worded the same by every command that refuses a
+     * taken key. The caller adds what to do instead and exits {@code USAGE}.
+     *
+     * @param key the key, after {@link #sanitiseKey}.
+     */
+    protected final void notifyKeyTaken(@NotNull String key) {
+        UserNotification.notifyFailure("A dotfile is already saved under '{}'", key);
     }
 
     /**

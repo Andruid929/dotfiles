@@ -53,7 +53,7 @@ import picocli.CommandLine.ExitCode;
  * <p>
  * Hidden from {@code -h} until sync is released, but still usable.
  */
-@Command(name = "undo", description = "Undo the last push or pull", hidden = true)
+@Command(name = "undo", description = "Undo the last push or pull")
 public final class UndoCommand extends SyncCommand {
 
     /**

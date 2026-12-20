@@ -27,7 +27,7 @@ import picocli.CommandLine.Option;
  * <p>
  * Hidden from {@code -h} until sync is released, but still usable.
  */
-@Command(name = "login", description = "Authorise this app to the set sync provider", hidden = true)
+@Command(name = "login", description = "Authorise this app to the set sync provider")
 public final class LoginCommand extends CommandAction {
 
     @Option(names = {"-c", "--credentials"}, paramLabel = "<path>",
@@ -152,7 +152,9 @@ public final class LoginCommand extends CommandAction {
             case REPLACED -> notifyAndLog("Replaced the credentials file in place");
         }
 
-        UserNotification.notify("You can delete the downloaded file now, it holds your client secret");
+        //Every machine that syncs needs the same client file, so deleting it straight away strands the next one
+        UserNotification.notify("Keep the downloaded file until every machine you sync has logged in with it, then "
+                + "delete it, since it holds your client secret");
 
         return ExitCode.OK;
     }

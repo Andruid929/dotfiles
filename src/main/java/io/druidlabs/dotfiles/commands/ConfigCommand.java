@@ -78,8 +78,7 @@ public final class ConfigCommand extends CommandAction {
     }
 
     /**
-     * Prints every config with its current value and description. A hidden config is only listed once it's set
-     * away from its default, so a value that's in use is never invisible.
+     * Prints every config with its current value and description.
      */
     private void listConfigs(@NotNull Configuration configuration) {
         UserNotification.notify("Dotfiles configs");
@@ -87,10 +86,6 @@ public final class ConfigCommand extends CommandAction {
 
         for (ConfigOption option : ConfigOption.values()) {
             String value = configuration.getConfig(option);
-
-            if (option.isHidden() && option.getDefaultValue().equals(value)) {
-                continue;
-            }
 
             UserNotification.notify("{} -> {}: {}", option.getConfigKey(), value, option.getDescription());
         }
@@ -216,7 +211,6 @@ public final class ConfigCommand extends CommandAction {
      */
     private void reportUnknownConfig(@NotNull String key) {
         String supportedKeys = Arrays.stream(ConfigOption.values())
-                .filter(option -> !option.isHidden())
                 .map(ConfigOption::getConfigKey)
                 .collect(Collectors.joining(", "));
 

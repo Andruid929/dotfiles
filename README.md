@@ -3,7 +3,8 @@
 A command-line tool that saves your config files under short keys and puts them back where they belong.
 
 Save a file such as `.bashrc` once, and dotfiles keeps a copy of its contents along with where it came from. On a fresh
-install, or after a bad edit, put it back with one command. It runs on Linux, macOS and Windows, anywhere Java 25 runs.
+install, or after a bad edit, put it back with one command. To keep several machines alike, push your saved dotfiles to
+your own Google Drive and pull them on the others. It runs on Linux, macOS and Windows, anywhere Java 25 runs.
 
 ```bash
 dotfiles save -f ~/.bashrc             # keep a copy of ~/.bashrc under the key "bashrc"
@@ -14,7 +15,8 @@ dotfiles update bashrc                 # replace the saved copy after editing th
 ```
 
 dotfiles asks before anything it can't undo: it won't overwrite a file, replace a saved copy or delete its own data
-until you answer `y`.
+until you answer `y`. The sync commands never ask: like git, they refuse anything that would lose changes and say what
+to run instead.
 
 ## Installation
 
@@ -56,6 +58,38 @@ afterwards, then check it works with `dotfiles --version`.
 
 Every command takes `-h` for its own help. A relative path counts from the folder you run the command in.
 
+## Syncing with Google Drive
+
+Sync uses a Google Cloud OAuth client of your own, so your dotfiles only ever go to your own Drive, and dotfiles can
+only see the files it created there. Create the client once, by following the
+[Google Drive setup guide](docs/google-drive-setup.md), and keep the file it gives you. Then, on each machine you sync,
+choose Google Drive and log in with that file:
+
+```bash
+dotfiles config --set SyncProvider:GDrive
+dotfiles login --credentials ~/Downloads/client_secret_<id>.apps.googleusercontent.com.json
+```
+
+| Command | What it does |
+| --- | --- |
+| `login [-c <path>] [-f]` | Log in to the sync provider in your browser. `-c` (`--credentials`) adds the client file first, `-f` replaces a different one already in place |
+| `logout [-f]` | Revoke dotfiles' access and forget the login. `-f` only forgets it, for when the revoke can't reach the provider |
+| `status [--fetch]` | Show the sync setup and whether this machine's dotfiles changed since the last sync. `--fetch` also compares them with Drive's copy and says whether to push or pull |
+| `push [-f]` | Upload this machine's dotfiles to Drive |
+| `pull [-f]` | Replace this machine's dotfiles with Drive's |
+| `undo` | Undo the last push or pull |
+
+`push` and `pull` refuse when the other side has changes they would replace: a push after another machine pushed, or a
+pull after you saved something here. They list what differs and name the command to run, with `-f` (`--force`) to go
+ahead anyway. Neither ever replaces the other side with nothing: `push` refuses when nothing is saved here, and `pull`
+when Drive's copy is empty, even with `-f`.
+
+`undo` puts back what the last push or pull replaced, and refuses if that side has changed since. It goes back one step:
+undoing again does nothing until the next push or pull.
+
+Logging out on one machine revokes the login for every machine using the same client, so use `logout -f` on a machine
+you're only retiring.
+
 ## What it saves
 
 - **Text files**, read and written as UTF-8. It isn't meant for binary files.
@@ -75,8 +109,25 @@ moved Documents elsewhere, such as into OneDrive):
 | `.files` | Every saved dotfile, as JSON |
 | `.config` | dotfiles' own settings |
 | `events.log` | A log of what each command did |
+| `.sync` | What the last push or pull did, so the next one knows what changed and `undo` knows what to put back |
+| `backups/` | What the last push or pull replaced, as `<hash>.json`, kept for `undo` |
 
-`.files` is the only copy of your saved dotfiles, so back it up with the rest of your documents.
+Unless you sync, `.files` is the only copy of your saved dotfiles, so back it up with the rest of your documents.
+
+The sync login and client file are kept apart from these, so `purge` never deletes them: in `~/.config/dotfiles` on
+Linux, `~/Library/Application Support/dotfiles` on macOS and `%LOCALAPPDATA%\dotfiles` on Windows. `logout` removes the
+login and keeps the client file.
+
+If `undo` can't be used, copying the backup over `.files` puts this machine's dotfiles back as they were before the last
+pull. Don't edit the backup first: `undo` checks that it still matches its name.
+
+## Secrets
+
+dotfiles doesn't encrypt or hide anything. Saving a file that holds secrets, such as a `.netrc`, API tokens, `.pgpass`,
+SSH or GPG keys or a `.env` file, is at your own risk. A plain-text copy of it ends up in:
+
+- `.files`, and in `backups/` after a push or pull
+- `dotfiles/dotfiles.json` on your Google Drive once you push, readable by anything with access to that account
 
 ## Development
 

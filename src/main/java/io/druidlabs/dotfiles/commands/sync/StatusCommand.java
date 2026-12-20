@@ -45,7 +45,7 @@ import picocli.CommandLine.Option;
  * <p>
  * Hidden from {@code -h} until sync is released, but still usable.
  */
-@Command(name = "status", description = "Check the sync setup, and how this machine's dotfiles stand", hidden = true)
+@Command(name = "status", description = "Check the sync setup, and how this machine's dotfiles stand")
 public final class StatusCommand extends SyncCommand {
 
     @Option(names = "--fetch", description = "Also compare with the sync provider's copy, fetching it once")

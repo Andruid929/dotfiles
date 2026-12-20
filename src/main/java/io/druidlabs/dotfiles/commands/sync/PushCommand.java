@@ -37,7 +37,7 @@ import picocli.CommandLine.Option;
  * <p>
  * Hidden from {@code -h} until sync is released, but still usable.
  */
-@Command(name = "push", description = "Push locally saved dotfiles to the sync provider", hidden = true)
+@Command(name = "push", description = "Push locally saved dotfiles to the sync provider")
 public final class PushCommand extends SyncOperationCommand {
 
     @Option(names = {"-f", "--force"}, description = "Ignore conflicts and replace remote dotfiles with local ones")

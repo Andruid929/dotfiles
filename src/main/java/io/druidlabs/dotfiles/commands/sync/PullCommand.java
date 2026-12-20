@@ -52,7 +52,7 @@ import picocli.CommandLine.Option;
  * <p>
  * Hidden from {@code -h} until sync is released, but still usable.
  */
-@Command(name = "pull", description = "Pull dotfiles from the sync provider", hidden = true)
+@Command(name = "pull", description = "Pull dotfiles from the sync provider")
 public final class PullCommand extends SyncOperationCommand {
 
     @Option(names = {"-f", "--force"}, description = "Ignore conflicts and replace local dotfiles with remote ones")

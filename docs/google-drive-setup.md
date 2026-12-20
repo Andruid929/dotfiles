@@ -6,6 +6,11 @@ own, so you create a free OAuth client in Google Cloud once and give its file to
 dotfiles only asks for the `drive.file` permission, which lets it see the files it creates and nothing else in your
 Drive.
 
+Your dotfiles are stored as plain text: dotfiles doesn't encrypt or hide anything, so syncing a file that holds secrets,
+such as a `.netrc`, API tokens, SSH or GPG keys or a `.env` file, is at your own risk. Once you push, a copy is in
+`dotfiles/dotfiles.json` in your Drive, readable by anything with access to your Google account, beside the copies on
+each machine in `.files` and `backups/`.
+
 The commands below use the `dotfiles` alias from the [README](../README.md).
 
 ## 1. Create a Google Cloud project
@@ -86,7 +91,8 @@ dotfiles copies the file into place, then opens your browser. Choose your accoun
 code. You may now close this window.", close the tab and dotfiles finishes the login. If the browser doesn't open,
 visit the link dotfiles printed.
 
-The original download is left where it was. Once you're logged in you can delete it.
+The original download is left where it was. Keep it until every machine you sync is logged in, since each one needs
+it, then you can delete it.
 
 Check everything is in order with:
 

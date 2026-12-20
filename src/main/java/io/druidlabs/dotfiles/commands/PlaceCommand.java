@@ -34,18 +34,19 @@ public final class PlaceCommand extends CommandAction {
 
     @Override
     public Integer call() {
-        if (targetKey == null || targetKey.isBlank()) {
+        String key = targetKey == null ? "" : sanitiseKey(targetKey);
+
+        //Checked after sanitiseKey, since a key such as '...' is blank only in its saved form
+        if (key.isBlank()) {
             UserNotification.notifyFailure("I cannot identify file to place without its key");
 
             return ExitCode.USAGE;
         }
 
-        String key = sanitiseKey(targetKey);
-
         Dotfile dotfile = Worker.getDotfile(key);
 
         if (dotfile == null) {
-            UserNotification.notifyFailure("File with key '{}' not found", key);
+            notifyKeyNotFound(key);
 
             return ExitCode.USAGE;
         }

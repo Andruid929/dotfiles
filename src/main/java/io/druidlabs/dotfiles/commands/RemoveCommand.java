@@ -18,17 +18,18 @@ public final class RemoveCommand extends CommandAction {
 
     @Override
     public Integer call() {
-        if (key.isBlank()) {
+        String dotfileKey = sanitiseKey(key);
+
+        //Checked after sanitiseKey, since a key such as '...' is blank only in its saved form
+        if (dotfileKey.isBlank()) {
             UserNotification.notifyFailure("It's hard to remove an element whose key I don't know");
 
             return ExitCode.USAGE;
         }
 
-        String dotfileKey = sanitiseKey(key);
-
         // Checked before asking, so the user never answers yes to something that can only fail
         if (Worker.getDotfile(dotfileKey) == null) {
-            UserNotification.notifyFailure("No saved file matches key '{}'", dotfileKey);
+            notifyKeyNotFound(dotfileKey);
 
             return ExitCode.USAGE;
         }

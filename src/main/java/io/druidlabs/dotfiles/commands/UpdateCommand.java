@@ -37,30 +37,31 @@ public final class UpdateCommand extends CommandAction {
     @Option(names = {"-p", "--path"}, description = "The new file path")
     String pathString = null;
 
-    @Option(names = "-d", description = "Don't read the saved path whether or not an update happened")
+    @Option(names = {"-d", "--no-read"}, description = "Only change the key or path, without re-reading the file")
     boolean doNotRead = false;
 
     @Override
     public Integer call() {
+        String key = sanitiseKey(targetKey);
 
-        if (targetKey.isBlank()) {
+        //Checked after sanitiseKey, since a key such as '...' is blank only in its saved form
+        if (key.isBlank()) {
             UserNotification.notifyFailure("Key cannot be blank");
 
             return ExitCode.USAGE;
         }
 
         if (isNoOp()) {
-            UserNotification.notifyFailure("Nothing to do");
+            UserNotification.notifyFailure("Nothing to change");
+            UserNotification.notifyFailure("Give -k or -p, or leave out -d to re-read the file");
 
             return ExitCode.USAGE;
         }
 
-        String key = sanitiseKey(targetKey);
-
         Dotfile dotfile = Worker.getDotfile(key);
 
         if (dotfile == null) {
-            UserNotification.notifyFailure("Dotfile with key '{}' not found", key);
+            notifyKeyNotFound(key);
 
             return ExitCode.USAGE;
         }
@@ -84,15 +85,25 @@ public final class UpdateCommand extends CommandAction {
                 k = null;
 
             } else if (Worker.getDotfile(k) != null) {
-                UserNotification.notifyFailure("Dotfile key '{}' already exists", k);
+                notifyKeyTaken(k);
 
                 return ExitCode.USAGE;
             }
         }
 
         if (pathString != null) {
+            Path newPath = Path.of(sanitise(pathString));
+
+            //-p names the file itself, so a folder would leave a dotfile 'place' can never put back
+            if (Files.isDirectory(newPath)) {
+                UserNotification.notifyFailure("Cannot use '{}' as the path of '{}' because that's a folder, "
+                        + "not a file", newPath, key);
+
+                return ExitCode.USAGE;
+            }
+
             try {
-                pathParts = PathUtil.getPathAndFile(Path.of(sanitise(pathString)));
+                pathParts = PathUtil.getPathAndFile(newPath);
 
             } catch (IllegalArgumentException e) {
                 UserNotification.notifyFailure(e.getMessage());
@@ -109,6 +120,7 @@ public final class UpdateCommand extends CommandAction {
 
         if (doNotRead && k == null && pathParts == null) {
             UserNotification.notifyFailure("Nothing to change");
+            UserNotification.notifyFailure("Give -k or -p, or leave out -d to re-read the file");
 
             return ExitCode.USAGE;
         }
@@ -117,6 +129,16 @@ public final class UpdateCommand extends CommandAction {
 
         if (!doNotRead) {
             Path fileToRead = pathParts == null ? dotfile.getPathToFile() : Path.of(pathParts[0], pathParts[1]);
+
+            //Only the saved path can be a folder here, since -p was checked above: one put there by hand, or by a build
+            //that let 'update -d -p' take a folder
+            if (Files.isDirectory(fileToRead)) {
+                UserNotification.notifyFailure("Cannot update contents because '{}' is a folder, not a file",
+                        fileToRead);
+                UserNotification.notifyFailure("Use 'dotfiles update {} -p <file>' to read it from a file", key);
+
+                return ExitCode.USAGE;
+            }
 
             try {
                 contents = readContents(fileToRead);
@@ -143,7 +165,7 @@ public final class UpdateCommand extends CommandAction {
                 return ExitCode.USAGE;
 
             } catch (IOException e) {
-                String message = ExceptionUtil.describeIOFailure(e, "Failed to update contents: {}",
+                String message = ExceptionUtil.describeIOFailure(e, "Failed to update contents because {}",
                         "Failed to update contents, IO error occurred");
 
                 notifyAndLogFailureWithException(message, e);
@@ -151,12 +173,25 @@ public final class UpdateCommand extends CommandAction {
                 return ExitCode.SOFTWARE;
             }
 
-            String question = interpolate("Update '{}' and replace its saved contents with '{}'?", key, fileToRead);
+            //Nothing would be lost by replacing contents with the same contents, so there's nothing to ask
+            if (contents.equals(dotfile.getFileContents())) {
+                contents = null;
 
-            if (!confirm(question)) {
-                UserNotification.notify("Update cancelled, nothing was changed");
+                if (k == null && pathParts == null) {
+                    UserNotification.notify("'{}' is already up to date with '{}'", key, fileToRead);
 
-                return ExitCode.OK;
+                    return ExitCode.OK;
+                }
+
+            } else {
+                String question = interpolate("Update '{}' and replace its saved contents with '{}'?", key,
+                        fileToRead);
+
+                if (!confirm(question)) {
+                    UserNotification.notify("Update cancelled, nothing was changed");
+
+                    return ExitCode.OK;
+                }
             }
         }
 

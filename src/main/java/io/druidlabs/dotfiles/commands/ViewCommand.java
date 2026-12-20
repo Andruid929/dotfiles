@@ -25,10 +25,17 @@ public final class ViewCommand extends CommandAction {
     public Integer call() {
         String k = sanitiseKey(key);
 
+        //Checked after sanitiseKey, since a key such as '...' is blank only in its saved form
+        if (k.isBlank()) {
+            UserNotification.notifyFailure("I cannot show a file without its key");
+
+            return ExitCode.USAGE;
+        }
+
         var dotfile = Worker.getDotfile(k);
 
         if (dotfile == null) {
-            UserNotification.notifyFailure("File with key '{}' not found", k);
+            notifyKeyNotFound(k);
 
             return ExitCode.USAGE;
         }

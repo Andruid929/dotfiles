@@ -96,6 +96,27 @@ public abstract class CommandAction implements Callable<Integer> {
     }
 
     /**
+     * Tells the user no dotfile is saved under {@code key} and how to see the keys that are, worded the same by every
+     * command that looks a key up. The caller exits {@code USAGE}.
+     *
+     * @param key the key as looked up, after {@link #sanitiseKey}.
+     */
+    protected final void notifyKeyNotFound(@NotNull String key) {
+        UserNotification.notifyFailure("No dotfile is saved under '{}'", key);
+        UserNotification.notifyFailure("Use 'dotfiles list' to see the saved keys");
+    }
+
+    /**
+     * Tells the user a dotfile is already saved under {@code key}, worded the same by every command that refuses a
+     * taken key. The caller adds what to do instead and exits {@code USAGE}.
+     *
+     * @param key the key, after {@link #sanitiseKey}.
+     */
+    protected final void notifyKeyTaken(@NotNull String key) {
+        UserNotification.notifyFailure("A dotfile is already saved under '{}'", key);
+    }
+
+    /**
      * Shows a message to the user and writes it to the log file at info level.
      *
      * @param message the message, with {@code {}} placeholders for {@code args}.

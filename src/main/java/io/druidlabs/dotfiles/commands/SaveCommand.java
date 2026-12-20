@@ -75,7 +75,7 @@ public final class SaveCommand extends CommandAction {
             }
 
             if (isExistingKey(sanitisedKey)) {
-                UserNotification.notifyFailure("Dotfile with key '{}' already exists", sanitisedKey);
+                notifyKeyTaken(sanitisedKey);
                 UserNotification.notifyFailure("Use 'dotfiles update {}' to update that dotfile instead", sanitisedKey);
 
                 // A key made from the filename most likely clashed with another file of the same name

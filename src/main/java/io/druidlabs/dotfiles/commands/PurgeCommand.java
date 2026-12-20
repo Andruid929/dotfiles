@@ -34,7 +34,7 @@ public final class PurgeCommand extends CommandAction {
     @Option(names = {"-s", "--save"}, description = "Don't delete the save file, or its sync snapshot and backups")
     boolean excludeSave = false;
 
-    @Option(names = {"-a", "--all"}, description = "Delete everything in the App folder")
+    @Option(names = {"-a", "--all"}, description = "Delete everything in the app folder")
     boolean purgeAll = false;
 
     @Override
@@ -45,14 +45,16 @@ public final class PurgeCommand extends CommandAction {
             return ExitCode.USAGE;
         }
 
+        //Asking for nothing is a usage mistake, as 'update -d' with nothing to change is
         if (excludeSave && excludeLog) {
-            UserNotification.notify("I have nothing to purge, bye");
+            UserNotification.notifyFailure("Nothing to purge: -s and -l keep everything");
 
-            return ExitCode.OK;
+            return ExitCode.USAGE;
         }
 
         if (purgeAll) {
-            if (!confirm("This will delete everything in the app folder, are you sure?")) {
+            if (!confirm(interpolate("This will delete everything in the app folder '{}', are you sure?",
+                    FilePaths.APP_FOLDER_DIR))) {
                 UserNotification.notify("Purge cancelled");
 
                 return ExitCode.OK;
@@ -78,18 +80,18 @@ public final class PurgeCommand extends CommandAction {
         UserNotification.notify("I will purge:");
 
         if (!excludeLog) {
-            UserNotification.notify("Log file");
+            UserNotification.notify("Log file '{}'", FilePaths.LOG_FILE);
         }
 
         if (!excludeSave) {
-            UserNotification.notify("Save file");
+            UserNotification.notify("Save file '{}'", FilePaths.SAVE_FILE);
 
             if (Files.exists(FilePaths.SYNC_SNAPSHOT_FILE)) {
-                UserNotification.notify("Sync snapshot");
+                UserNotification.notify("Sync snapshot '{}'", FilePaths.SYNC_SNAPSHOT_FILE);
             }
 
             if (Files.exists(FilePaths.BACKUPS_DIR)) {
-                UserNotification.notify("Sync backups");
+                UserNotification.notify("Sync backups '{}'", FilePaths.BACKUPS_DIR);
             }
 
             if (!brokenCopies.isEmpty()) {
@@ -120,14 +122,16 @@ public final class PurgeCommand extends CommandAction {
 
                 UserNotification.notify("Successfully deleted log file '{}'", FilePaths.LOG_FILE);
 
-            } catch (IOException ex) {
-                if (ex instanceof NoSuchFileException e) {
+            } catch (NoSuchFileException _) {
+                //Already gone, which is what was asked for
 
-                    UserNotification.notifyFailure("Cannot delete log file '{}' because it doesn't exist", e.getFile());
-                } else {
+            } catch (IOException e) {
+                //Not logged: the log's appender is detached, and the log is what couldn't be deleted
+                String reason = e instanceof FileSystemException fse
+                        ? ExceptionUtil.getFileSystemExceptionReason(fse)
+                        : e.getClass().getSimpleName();
 
-                    UserNotification.notifyFailure("Unable to delete log file '{}'", FilePaths.LOG_FILE);
-                }
+                UserNotification.notifyFailure("Unable to delete log file '{}': {}", FilePaths.LOG_FILE, reason);
 
                 failed = true;
             }
@@ -161,31 +165,28 @@ public final class PurgeCommand extends CommandAction {
         try {
             IOTasks.deleteFile(FilePaths.SAVE_FILE);
 
-            Worker.clearAllDotfiles();
-
-            Worker.disableSaving();
-
             UserNotification.notify("Successfully deleted save file '{}'", FilePaths.SAVE_FILE);
 
-            deleteLeftoverTempFile(FilePaths.SAVE_FILE);
-
-            boolean copiesDeleted = deleteBrokenCopies(brokenCopies);
-
-            notifyOfLeftoverLogin();
-
-            return copiesDeleted;
+        } catch (NoSuchFileException _) {
+            //Already gone, which is what was asked for, so the rest still runs
 
         } catch (IOException e) {
-            if (e instanceof NoSuchFileException nsfe) {
-
-                UserNotification.notifyFailure("Cannot delete save file '{}' because it doesn't exist", nsfe.getFile());
-            } else {
-
-                UserNotification.notifyFailure("Unable to delete save file");
-            }
+            notifyAndLogDeleteFailure(e);
 
             return false;
         }
+
+        Worker.clearAllDotfiles();
+
+        Worker.disableSaving();
+
+        deleteLeftoverTempFile(FilePaths.SAVE_FILE);
+
+        boolean copiesDeleted = deleteBrokenCopies(brokenCopies);
+
+        notifyOfLeftoverLogin();
+
+        return copiesDeleted;
     }
 
     /**
@@ -219,7 +220,8 @@ public final class PurgeCommand extends CommandAction {
     }
 
     /**
-     * Deletes the whole {@link FilePaths#APP_FOLDER_DIR} and stops anything being saved on exit.
+     * Deletes the whole {@link FilePaths#APP_FOLDER_DIR}, having first stopped anything being saved on exit, so a
+     * delete that fails partway leaves what's left as it is.
      * {@link FilePaths#SYNC_SECURE_DIR} is outside it and is never touched.
      *
      * @return {@link ExitCode#SOFTWARE} if anything could not be deleted, otherwise {@link ExitCode#OK}.
@@ -227,14 +229,15 @@ public final class PurgeCommand extends CommandAction {
     private int purgeEverything() {
         Path appFolder = FilePaths.APP_FOLDER_DIR;
 
+        //Before deleting, so a delete that fails partway can't have .config or .files written back into what's left
+        Worker.disableSaving();
+
         try {
             IOTasks.deleteFolder(appFolder);
 
             Worker.clearAllDotfiles();
 
-            Worker.disableSaving();
-
-            UserNotification.notify("Successfully deleted app folder");
+            UserNotification.notify("Successfully deleted app folder '{}'", appFolder);
 
             notifyOfLeftoverLogin();
 

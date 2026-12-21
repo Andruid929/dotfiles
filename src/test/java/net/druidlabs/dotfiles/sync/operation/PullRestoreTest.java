@@ -478,6 +478,22 @@ class PullRestoreTest {
     }
 
     @Test
+    void executeRestore_withASyncRecordFromAnotherProvider_shouldLeaveTheBackupItNames() throws Exception {
+        String otherProvidersBackup = pulledThenBroken(HAND_EDITED);
+
+        //This machine last synced through another provider, then switched before the save file broke
+        SyncSnapshot pulled = readSync();
+
+        new SyncSnapshotIO().saveSnapshot(syncFile, new SyncSnapshot("OneDrive", pulled.hash(), pulled.undo()));
+
+        pull.executeRestore(pull.prepareRestore());
+
+        assertEquals(HashHandler.hashDotfiles(remoteSet()), readSync().hash());
+        assertTrue(Files.exists(backupDir.resolve(otherProvidersBackup + ".json")),
+                "Nothing is known about another provider's backups, so push and pull leave them, and so must this");
+    }
+
+    @Test
     void executeRestore_withNothingGiven_shouldThrow() {
         //noinspection DataFlowIssue
         assertThrows(IllegalArgumentException.class, () -> pull.executeRestore(null));

@@ -208,22 +208,21 @@ public final class PushOperation {
 
         } catch (SyncException e) {
             //The remote is unchanged, so the new backup is a leftover, unless it's the file the current .sync names
-            if (backupHash != null && !backupHash.equals(oldBackupHash)) {
-                recorder.deleteBackupQuietly(backupHash);
-            }
+            recorder.deleteBackupUnless(backupHash, oldBackupHash);
 
             throw e;
         }
 
-        //3. Record the upload. The undo record is built only now, since the upload tag only exists after step 2
-        String previousSyncHash = (oldSnapshot == null) ? null : oldSnapshot.hash();
+        //3. Record the upload, then (4) delete the old backup, which nothing refers to any more. The undo record is
+        //built only now, since the upload tag only exists after step 2
+        String previousSyncHash = SyncRecorder.hashOf(oldSnapshot);
 
         var undo = new UndoRecord(SyncOperation.PUSH, Instant.now(clock), previousSyncHash, backupHash, uploadTag);
 
         var newSnapshot = new SyncSnapshot(syncProvider.getId(), preparedPush.getLocalDotfilesHash(), undo);
 
         try {
-            recorder.save(newSnapshot);
+            recorder.replace(newSnapshot, oldBackupHash);
 
         } catch (IOException e) {
             //The old .sync stays, so its backup stays too, and the new backup is kept as the only copy of what the
@@ -236,11 +235,6 @@ public final class PushOperation {
                     uploaded + ". Push again before changing any dotfiles to record it");
 
             throw new SyncRecordNotSavedException(message, e);
-        }
-
-        //4. Nothing refers to the old backup any more, unless it's the same file as the new one
-        if (oldBackupHash != null && !oldBackupHash.equals(backupHash)) {
-            recorder.deleteBackupQuietly(oldBackupHash);
         }
 
         return PushResult.UPLOADED;

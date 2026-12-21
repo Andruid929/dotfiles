@@ -25,6 +25,11 @@ import net.druidlabs.dotfiles.util.ExceptionUtil;
  * The {@code .sync} and backup handling push and pull share: reading the record of the last sync, writing a new one,
  * recording that both sides already match, and deleting a backup nothing refers to any more.
  * <p>
+ * The rule for backups lives here ({@link #replace}, {@link #deleteBackupUnless}): a backup is deleted only once the
+ * {@code .sync} on disk no longer names it, so {@code .sync} is always true and its undo record always names a backup
+ * that exists. Only backups this provider's record names are ever deleted; another provider's or a damaged record's
+ * are left alone, since nothing is known about them.
+ * <p>
  * It only reads and writes; the operations decide what a failure means and word the message, so the I/O methods throw
  * {@link IOException} as it is.
  */
@@ -71,10 +76,8 @@ final class SyncRecorder {
      */
     @Nullable SyncSnapshot readUsableSnapshot(@NotNull SyncProvider provider, @NotNull String operation,
                                               @NotNull List<String> warnings) {
-        Optional<SyncSnapshot> savedSnapshot;
-
         try {
-            savedSnapshot = snapshotIO.readSnapshot(snapshotPath);
+            return readFor(provider).orElse(null);
 
         } catch (IOException e) {
             String warning = firstSyncWarning("this " + operation, e);
@@ -83,10 +86,18 @@ final class SyncRecorder {
 
             return null;
         }
+    }
 
-        return savedSnapshot
-                .filter(snapshot -> provider.getId().equals(snapshot.providerId()))
-                .orElse(null);
+    /**
+     * Reads the record of the last sync if it was taken with {@code provider}.
+     *
+     * @param provider the provider this operation syncs with.
+     * @return the record, or an empty {@code Optional} if there's no {@code .sync} or it's another provider's.
+     * @throws IOException if {@code .sync} exists but can't be read, a damaged one as a
+     *                     {@link JsonProcessingException}.
+     */
+    @NotNull Optional<SyncSnapshot> readFor(@NotNull SyncProvider provider) throws IOException {
+        return read().filter(snapshot -> provider.getId().equals(snapshot.providerId()));
     }
 
     /**
@@ -144,26 +155,45 @@ final class SyncRecorder {
     }
 
     /**
-     * Records that both sides already hold the same dotfiles: writes {@code .sync} with their hash and no undo record,
-     * since the old one described a change from a state that's no longer the snapshot, then deletes the backup the old
-     * record named, which nothing refers to any more. The backup is deleted only after {@code .sync} is saved, so a
-     * failure leaves the old record pointing at a backup that still exists.
+     * Records that both sides already hold the same dotfiles: {@link #replace}s {@code .sync} with their hash and no
+     * undo record, since the old one described a change from a state that's no longer the snapshot.
      *
      * @param provider    the provider both sides were compared on.
      * @param hash        the hash both sides share.
-     * @param oldSnapshot the usable snapshot being replaced, or {@code null} if there was none. Backups named by
-     *                    another provider's record or a damaged one are left alone, since nothing is known about
-     *                    them.
+     * @param oldSnapshot the usable snapshot being replaced, or {@code null} if there was none.
      * @throws IOException if {@code .sync} can't be written. Nothing is deleted then.
      */
     void recordMatch(@NotNull SyncProvider provider, @NotNull String hash, @Nullable SyncSnapshot oldSnapshot)
             throws IOException {
-        save(new SyncSnapshot(provider.getId(), hash, null));
+        replace(new SyncSnapshot(provider.getId(), hash, null), backupHashOf(oldSnapshot));
+    }
 
-        String oldBackupHash = backupHashOf(oldSnapshot);
+    /**
+     * Writes {@code .sync}, then deletes the backup the old one named, which nothing refers to any more, unless the new
+     * record names the same file (the remote was put back to what an earlier operation replaced). The backup is deleted
+     * only after {@code .sync} is saved, so a failure leaves the old record naming a backup that still exists.
+     *
+     * @param newSnapshot   the new record.
+     * @param oldBackupHash the backup this provider's old record named, or {@code null} if none.
+     * @throws IOException if {@code .sync} can't be written. The old {@code .sync} and every backup are left as they
+     *                     were.
+     */
+    void replace(@NotNull SyncSnapshot newSnapshot, @Nullable String oldBackupHash) throws IOException {
+        save(newSnapshot);
 
-        if (oldBackupHash != null) {
-            deleteBackupQuietly(oldBackupHash);
+        deleteBackupUnless(oldBackupHash, backupHashOf(newSnapshot));
+    }
+
+    /**
+     * Deletes a backup that nothing refers to any more, unless it's the one still named: a backup made by an
+     * operation that then failed is a leftover, unless the {@code .sync} on disk names that same file.
+     *
+     * @param hash the backup to delete, or {@code null} for none.
+     * @param kept the backup {@code .sync} names, or {@code null} if none, which is never deleted.
+     */
+    void deleteBackupUnless(@Nullable String hash, @Nullable String kept) {
+        if (hash != null && !hash.equals(kept)) {
+            deleteBackupQuietly(hash);
         }
     }
 
@@ -180,6 +210,14 @@ final class SyncRecorder {
         } catch (IOException e) {
             logger.error("Failed to delete the backup {}", hash, e);
         }
+    }
+
+    /**
+     * @param snapshot the snapshot, or {@code null} if there's no usable one.
+     * @return the snapshot's hash, or {@code null} if there's none, as an undo record's {@code previousSyncHash}.
+     */
+    static @Nullable String hashOf(@Nullable SyncSnapshot snapshot) {
+        return (snapshot == null) ? null : snapshot.hash();
     }
 
     /**

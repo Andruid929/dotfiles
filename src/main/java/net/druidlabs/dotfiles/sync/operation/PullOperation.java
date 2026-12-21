@@ -241,9 +241,7 @@ public final class PullOperation {
 
         } catch (IOException e) {
             //The save file is unchanged, so the new backup is a leftover, unless it's the file the current .sync names
-            if (!backupHash.equals(oldBackupHash)) {
-                recorder.deleteBackupQuietly(backupHash);
-            }
+            recorder.deleteBackupUnless(backupHash, oldBackupHash);
 
             String couldNot = "Couldn't save the dotfiles from " + syncProvider.getName();
 
@@ -254,15 +252,15 @@ public final class PullOperation {
             throw new SyncException(message, e);
         }
 
-        //3. Record the pull
-        String previousSyncHash = (oldSnapshot == null) ? null : oldSnapshot.hash();
+        //3. Record the pull, then (4) delete the old backup, which nothing refers to any more
+        String previousSyncHash = SyncRecorder.hashOf(oldSnapshot);
 
         var undo = new UndoRecord(SyncOperation.PULL, Instant.now(clock), previousSyncHash, backupHash, null);
 
         var newSnapshot = new SyncSnapshot(syncProvider.getId(), remoteDotfilesHash, undo);
 
         try {
-            recorder.save(newSnapshot);
+            recorder.replace(newSnapshot, oldBackupHash);
 
         } catch (IOException e) {
             //The old .sync stays, so its backup stays too, and the new backup is kept as the only copy of what the
@@ -277,11 +275,6 @@ public final class PullOperation {
             throw new SyncRecordNotSavedException(message, e);
         }
 
-        //4. Nothing refers to the old backup any more, unless it's the same file as the new one
-        if (oldBackupHash != null && !oldBackupHash.equals(backupHash)) {
-            recorder.deleteBackupQuietly(oldBackupHash);
-        }
-
         return PullResult.DOWNLOADED;
     }
 
@@ -289,7 +282,8 @@ public final class PullOperation {
      * Fetches the remote save file once, to replace a save file on this machine whose contents won't load (plan §5),
      * without writing anything. There's nothing on this machine to compare with, so this only parses and hashes the
      * remote, and reads which backup the current {@code .sync} names, for executing to delete. A {@code .sync} that
-     * can't be read names none.
+     * can't be read, or was taken with another provider, names none, so its backup is left alone, as push and pull
+     * leave it.
      *
      * @return what was found.
      * @throws JsonProcessingException   if the remote dotfiles can't be hashed.
@@ -302,7 +296,7 @@ public final class PullOperation {
         String oldBackupHash;
 
         try {
-            oldBackupHash = SyncRecorder.backupHashOf(recorder.read().orElse(null));
+            oldBackupHash = SyncRecorder.backupHashOf(recorder.readFor(remoteStore.getSyncProvider()).orElse(null));
 
         } catch (IOException e) {
             //Replaced by the restore anyway, and nothing a damaged record names can be trusted
@@ -366,11 +360,11 @@ public final class PullOperation {
             throw new SyncException(message, e);
         }
 
-        //3. Record it, with no undo record: the copy is the way back
+        //3. Record it, with no undo record: the copy is the way back. Then (4) the old backup is unused
         var newSnapshot = new SyncSnapshot(syncProvider.getId(), preparedRestore.getRemoteDotfilesHash(), null);
 
         try {
-            recorder.save(newSnapshot);
+            recorder.replace(newSnapshot, preparedRestore.getOldBackupHash());
 
         } catch (IOException e) {
             String saved = "The dotfiles from " + syncProvider.getName()
@@ -382,13 +376,6 @@ public final class PullOperation {
             String message = ExceptionUtil.describeIOFailure(e, saved + " because {}" + pullAgain, saved + pullAgain);
 
             throw new SyncRecordNotSavedException(message, e);
-        }
-
-        //4. The new .sync names no backup, so the old one is unused
-        String oldBackupHash = preparedRestore.getOldBackupHash();
-
-        if (oldBackupHash != null) {
-            recorder.deleteBackupQuietly(oldBackupHash);
         }
 
         return copy;

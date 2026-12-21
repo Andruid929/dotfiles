@@ -123,10 +123,10 @@ public final class LoginCommand extends CommandAction {
 
         CredentialImportResult result;
 
-        try {
-            String sanitisedPath = sanitise(credentialsPath);
+        Path source = Path.of(sanitise(credentialsPath));
 
-            result = store.importCredentials(Path.of(sanitisedPath), replaceCredentials);
+        try {
+            result = store.importCredentials(source, replaceCredentials);
 
         } catch (CredentialImportException e) {
             notifyAndLogFailure("Failed to import credentials. {}", e.getMessage());
@@ -143,7 +143,9 @@ public final class LoginCommand extends CommandAction {
             case REFUSED -> {
                 notifyAndLogFailure("Failed to import credentials, a different credentials file is already in place");
 
-                UserNotification.notify("Replacing it can't be undone, pass --force to replace it");
+                //The full path rather than what was typed, since a quoted ~ isn't expanded
+                UserNotification.notifyFailure("Use 'dotfiles login -c \"{}\" --force' to replace it, which can't be "
+                        + "undone", source);
 
                 return ExitCode.USAGE;
             }

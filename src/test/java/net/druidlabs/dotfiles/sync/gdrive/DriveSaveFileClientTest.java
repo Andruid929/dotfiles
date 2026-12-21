@@ -206,6 +206,16 @@ class DriveSaveFileClientTest {
     }
 
     @Test
+    void folderListedWithoutItsId_shouldStopBeforeSearchingInIt() {
+        ScriptedDrive drive = new ScriptedDrive().answer("{\"files\":[{}]}");
+
+        SyncException e = assertThrows(SyncException.class, () -> drive.client().uploadSaveFile(SAVE_FILE));
+
+        assertEquals("Google Drive left out the dotfiles folder's ID. Try again", e.getMessage());
+        assertEquals(1, drive.sent.size(), "Nothing should be searched for, created or uploaded without the folder");
+    }
+
+    @Test
     void saveFileListedWithoutItsId_shouldStopBeforeUploading() {
         ScriptedDrive drive = new ScriptedDrive()
                 .answer(ONE_FOLDER)
@@ -304,6 +314,16 @@ class DriveSaveFileClientTest {
                 .media("[]".getBytes(StandardCharsets.UTF_8));
 
         assertFalse(drive.client().download().isIntact());
+    }
+
+    @Test
+    void downloadWithTheFolderListedWithoutItsId_shouldThrowRatherThanFindNothing() {
+        ScriptedDrive drive = new ScriptedDrive().answer("{\"files\":[{}]}");
+
+        SyncException e = assertThrows(SyncException.class, () -> drive.client().download());
+
+        assertEquals("Google Drive left out the dotfiles folder's ID. Try again", e.getMessage());
+        assertEquals(1, drive.sent.size());
     }
 
     @Test

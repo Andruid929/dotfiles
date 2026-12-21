@@ -76,13 +76,26 @@ final class DriveSaveFileClient {
      *
      * @return the folder, with its ID, or {@code null} if the folder could not be found because
      * it doesn't exist.
-     * @throws SyncException if the Drive search failed or found more than one dotfiles folder.
+     * @throws SyncException if the Drive search failed, found more than one dotfiles folder, or Drive's answer left
+     *                       out the folder's ID.
      */
     private @Nullable File findDotfilesFolder() throws SyncException {
         List<File> folders = searchDrive(DriveFileUtil.dotfilesFolderQuery(), "files(id)", "search Google Drive");
 
-        return getResultFromSearch(folders,
+        File folder = getResultFromSearch(folders,
                 "Found multiple dotfiles folders on Drive, merge or delete the extra one");
+
+        if (folder == null) {
+            return null;
+        }
+
+        String folderId = folder.getId();
+
+        if (folderId == null || folderId.isBlank()) {
+            throw new SyncException("Google Drive left out the dotfiles folder's ID. Try again");
+        }
+
+        return folder;
     }
 
     /**
@@ -90,17 +103,10 @@ final class DriveSaveFileClient {
      *
      * @param dotfilesFolderId the ID of the folder to look in.
      * @return the save file with its ID and checksum, or {@code null} if the file doesn't exist.
-     * @throws SyncException            if a search failed, the file was found more than once, or Drive's answer left
-     *                                  out its ID or checksum.
-     * @throws IllegalArgumentException if {@code dotfilesFolderId} is null or blank, such as the ID of a folder whose
-     *                                  request didn't ask for the {@code id} field.
+     * @throws SyncException if a search failed, the file was found more than once, or Drive's answer left out its ID
+     *                       or checksum.
      */
     private @Nullable File findSaveFile(@NotNull String dotfilesFolderId) throws SyncException {
-        //noinspection ConstantValue
-        if (dotfilesFolderId == null || dotfilesFolderId.isBlank()) {
-            throw new IllegalArgumentException("Dotfiles folder ID is required");
-        }
-
         List<File> saveFiles = searchDrive(DriveFileUtil.saveFileQuery(dotfilesFolderId),
                 "files(id, md5Checksum)", "search the dotfiles folder on Google Drive");
 

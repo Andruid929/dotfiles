@@ -109,11 +109,7 @@ public class Main implements Callable<Integer> {
             }
 
         } catch (Exception e) {
-            exitCode = ExitCode.SOFTWARE;
-
-            UserNotification.notifyFailure("Unexpected error occurred");
-
-            unhandledExceptionLogger.error("Unhandled exception thrown", e);
+            exitCode = reportUnexpected(unhandledExceptionLogger, e);
         }
 
         System.exit(exitCode);
@@ -154,12 +150,24 @@ public class Main implements Callable<Integer> {
         return (e, _, _) -> {
             Worker.disableSaving();
 
-            UserNotification.notifyFailure("Unexpected error occurred");
-
-            unhandledExceptionLogger.error("Unhandled exception thrown", e);
-
-            return ExitCode.SOFTWARE;
+            return reportUnexpected(unhandledExceptionLogger, e);
         };
+    }
+
+    /**
+     * Reports a failure nothing expected, the same way whether a command threw it or it happened outside one: a
+     * fixed line for the user and the exception in the log.
+     *
+     * @param unhandledExceptionLogger the logger the exception is written to.
+     * @param e                        the failure.
+     * @return {@link ExitCode#SOFTWARE}.
+     */
+    private static int reportUnexpected(@NotNull Logger unhandledExceptionLogger, @NotNull Exception e) {
+        UserNotification.notifyFailure("Unexpected error occurred");
+
+        unhandledExceptionLogger.error("Unhandled exception thrown", e);
+
+        return ExitCode.SOFTWARE;
     }
 
     /**

@@ -106,6 +106,21 @@ public final class Worker {
     }
 
     /**
+     * Reports a failure that stops every command before it runs, then exits {@code SOFTWARE}, since no command can
+     * run without the app files or a save file the system lets it read.
+     *
+     * @param message what failed, for the user and the log.
+     * @param e       the failure, for the log.
+     */
+    private static void exitOnStartFailure(@NotNull String message, @NotNull IOException e) {
+        UserNotification.notifyFailure(message);
+
+        logger.error(message, e);
+
+        System.exit(CommandLine.ExitCode.SOFTWARE);
+    }
+
+    /**
      * Loads the configs, creates any missing app files and loads the saved dotfiles. If the files can't be created or
      * the save file can't be read, reports it and exits rather than running with an empty set. A save file whose
      * contents are broken (it doesn't parse, or isn't UTF-8) is recorded instead, with saving disabled so nothing can
@@ -122,13 +137,8 @@ public final class Worker {
 
             String create = "Unable to create " + ((file == null) ? "the app files" : "'" + file + "'");
 
-            String message = ExceptionUtil.describeIOFailure(ioe, create + " because {}. Exiting", create + ". Exiting");
-
-            UserNotification.notifyFailure(message);
-
-            logger.error(message, ioe);
-
-            System.exit(CommandLine.ExitCode.SOFTWARE);
+            exitOnStartFailure(ExceptionUtil.describeIOFailure(ioe, create + " because {}. Exiting",
+                    create + ". Exiting"), ioe);
         }
 
         try {
@@ -140,13 +150,7 @@ public final class Worker {
             String broken = BrokenSaveFile.describeContents(e);
 
             if (broken == null) {
-                String message = BrokenSaveFile.describeUnreadable(FilePaths.SAVE_FILE, e);
-
-                UserNotification.notifyFailure(message);
-
-                logger.error(message, e);
-
-                System.exit(CommandLine.ExitCode.SOFTWARE);
+                exitOnStartFailure(BrokenSaveFile.describeUnreadable(FilePaths.SAVE_FILE, e), e);
             }
 
             brokenSaveFileMessage = broken;

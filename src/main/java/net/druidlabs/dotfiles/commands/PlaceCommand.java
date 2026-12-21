@@ -8,7 +8,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 import net.druidlabs.dotfiles.Dotfile;
-import net.druidlabs.dotfiles.Worker;
 import net.druidlabs.dotfiles.util.ExceptionUtil;
 import net.druidlabs.dotfiles.util.PathUtil;
 import net.druidlabs.dotfiles.util.UserNotification;
@@ -25,7 +24,7 @@ import picocli.CommandLine.Parameters;
 public final class PlaceCommand extends CommandAction {
 
     @Parameters(index = "0", description = "The key of the file to place")
-    String targetKey = null;
+    String targetKey;
 
     @Option(names = {"-p", "--path"}, description = "Place at this file, or in this folder under the saved filename")
     String pathOverride = null;
@@ -35,20 +34,9 @@ public final class PlaceCommand extends CommandAction {
 
     @Override
     public Integer call() {
-        String key = targetKey == null ? "" : sanitiseKey(targetKey);
-
-        //Checked after sanitiseKey, since a key such as '...' is blank only in its saved form
-        if (key.isBlank()) {
-            UserNotification.notifyFailure("I cannot identify file to place without its key");
-
-            return ExitCode.USAGE;
-        }
-
-        Dotfile dotfile = Worker.getDotfile(key);
+        Dotfile dotfile = findDotfile(targetKey);
 
         if (dotfile == null) {
-            notifyKeyNotFound(key);
-
             return ExitCode.USAGE;
         }
 

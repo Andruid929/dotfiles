@@ -36,29 +36,14 @@ public final class UpdateCommand extends CommandAction {
 
     @Override
     public Integer call() {
-        String key = sanitiseKey(targetKey);
-
-        //Checked after sanitiseKey, since a key such as '...' is blank only in its saved form
-        if (key.isBlank()) {
-            UserNotification.notifyFailure("Key cannot be blank");
-
-            return ExitCode.USAGE;
-        }
-
-        if (isNoOp()) {
-            UserNotification.notifyFailure("Nothing to change");
-            UserNotification.notifyFailure("Give -k or -p, or leave out -d to re-read the file");
-
-            return ExitCode.USAGE;
-        }
-
-        Dotfile dotfile = Worker.getDotfile(key);
+        Dotfile dotfile = findDotfile(targetKey);
 
         if (dotfile == null) {
-            notifyKeyNotFound(key);
-
             return ExitCode.USAGE;
         }
+
+        //Kept, since setKey below changes the dotfile's
+        String key = dotfile.getKey();
 
         String k = null;
 
@@ -67,9 +52,7 @@ public final class UpdateCommand extends CommandAction {
         if (newKey != null) {
             k = sanitiseKey(newKey);
 
-            if (k.isBlank()) {
-                UserNotification.notifyFailure("New key cannot be blank");
-
+            if (refuseBlankKey(newKey, k)) {
                 return ExitCode.USAGE;
             }
 
@@ -192,9 +175,5 @@ public final class UpdateCommand extends CommandAction {
         }
 
         return ExitCode.OK;
-    }
-
-    private boolean isNoOp() {
-        return doNotRead && newKey == null && pathString == null;
     }
 }

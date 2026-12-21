@@ -5,7 +5,7 @@ import static io.github.andruid929.leutils.stringutil.StringFormatter.interpolat
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 
-import net.druidlabs.dotfiles.Worker;
+import net.druidlabs.dotfiles.Dotfile;
 import net.druidlabs.dotfiles.util.UserNotification;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.ExitCode;
@@ -23,20 +23,9 @@ public final class ViewCommand extends CommandAction {
 
     @Override
     public Integer call() {
-        String k = sanitiseKey(key);
-
-        //Checked after sanitiseKey, since a key such as '...' is blank only in its saved form
-        if (k.isBlank()) {
-            UserNotification.notifyFailure("I cannot show a file without its key");
-
-            return ExitCode.USAGE;
-        }
-
-        var dotfile = Worker.getDotfile(k);
+        Dotfile dotfile = findDotfile(key);
 
         if (dotfile == null) {
-            notifyKeyNotFound(k);
-
             return ExitCode.USAGE;
         }
 

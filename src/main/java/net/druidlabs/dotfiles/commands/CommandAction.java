@@ -15,6 +15,8 @@ import java.nio.file.Path;
 import java.util.Scanner;
 import java.util.concurrent.Callable;
 
+import net.druidlabs.dotfiles.Dotfile;
+import net.druidlabs.dotfiles.Worker;
 import net.druidlabs.dotfiles.util.ExceptionUtil;
 import net.druidlabs.dotfiles.util.KeyUtil;
 import net.druidlabs.dotfiles.util.PathUtil;
@@ -100,6 +102,55 @@ public abstract class CommandAction implements Callable<Integer> {
                 }
             }
         }
+    }
+
+    /**
+     * Looks up the dotfile a command was given the key of, through {@link #sanitiseKey}, and reports why when there's
+     * none: a key that's blank in its saved form ({@link #refuseBlankKey}), or one nothing is saved under
+     * ({@link #notifyKeyNotFound}). The caller exits {@code USAGE} when it returns {@code null}.
+     *
+     * @param typedKey the key as typed.
+     * @return the dotfile held in the session, or {@code null} if there's none, which was reported.
+     */
+    protected final @Nullable Dotfile findDotfile(@NotNull String typedKey) {
+        String key = sanitiseKey(typedKey);
+
+        if (refuseBlankKey(typedKey, key)) {
+            return null;
+        }
+
+        Dotfile dotfile = Worker.getDotfile(key);
+
+        if (dotfile == null) {
+            notifyKeyNotFound(key);
+        }
+
+        return dotfile;
+    }
+
+    /**
+     * Refuses a key that's blank in its saved form, worded the same by every command that takes one. It's checked
+     * after {@link #sanitiseKey}, since a key such as {@code ...} is blank only in its saved form. The caller exits
+     * {@code USAGE} when it returns {@code true}.
+     *
+     * @param typedKey the key as typed.
+     * @param savedKey the same key after {@link #sanitiseKey}.
+     * @return {@code true} if the key is blank, which was reported.
+     */
+    protected final boolean refuseBlankKey(@NotNull String typedKey, @NotNull String savedKey) {
+        if (!savedKey.isBlank()) {
+            return false;
+        }
+
+        if (typedKey.isBlank()) {
+            UserNotification.notifyFailure("I can't do anything without a key");
+
+        } else {
+            UserNotification.notifyFailure("'{}' leaves me no key once the whitespace and dots at its ends are "
+                    + "removed", typedKey.strip());
+        }
+
+        return true;
     }
 
     /**

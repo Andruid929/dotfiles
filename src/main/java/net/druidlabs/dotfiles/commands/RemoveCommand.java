@@ -1,5 +1,6 @@
 package net.druidlabs.dotfiles.commands;
 
+import net.druidlabs.dotfiles.Dotfile;
 import net.druidlabs.dotfiles.Worker;
 import net.druidlabs.dotfiles.util.UserNotification;
 import picocli.CommandLine.Command;
@@ -18,21 +19,14 @@ public final class RemoveCommand extends CommandAction {
 
     @Override
     public Integer call() {
-        String dotfileKey = sanitiseKey(key);
-
-        //Checked after sanitiseKey, since a key such as '...' is blank only in its saved form
-        if (dotfileKey.isBlank()) {
-            UserNotification.notifyFailure("It's hard to remove an element whose key I don't know");
-
-            return ExitCode.USAGE;
-        }
-
         // Checked before asking, so the user never answers yes to something that can only fail
-        if (Worker.getDotfile(dotfileKey) == null) {
-            notifyKeyNotFound(dotfileKey);
+        Dotfile dotfile = findDotfile(key);
 
+        if (dotfile == null) {
             return ExitCode.USAGE;
         }
+
+        String dotfileKey = dotfile.getKey();
 
         UserNotification.notify("I hope it goes without saying that there's no Ctrl+Z for this operation");
 

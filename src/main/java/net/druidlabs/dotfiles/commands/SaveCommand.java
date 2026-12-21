@@ -47,15 +47,13 @@ public final class SaveCommand extends CommandAction {
             //Without -k the filename is the key, in the same saved form as a typed one: .tmux.conf is tmux_conf
             String sanitisedKey = sanitiseKey(key == null ? fileToRead.getFileName().toString() : key);
 
-            if (sanitisedKey.isBlank()) {
-                if (key == null) {
-                    UserNotification.notifyFailure("Couldn't make a key from '{}', give one with -k",
-                            fileToRead.getFileName());
+            if (key == null && sanitisedKey.isBlank()) {
+                UserNotification.notifyFailure("Couldn't make a key from '{}', give one with -k",
+                        fileToRead.getFileName());
 
-                } else {
-                    UserNotification.notifyFailure("Key cannot be blank or empty");
-                }
+                return ExitCode.USAGE;
 
+            } else if (key != null && refuseBlankKey(key, sanitisedKey)) {
                 return ExitCode.USAGE;
             }
 

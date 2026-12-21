@@ -12,7 +12,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 
+import net.druidlabs.dotfiles.Dotfile;
 import net.druidlabs.dotfiles.backup.BackupStore;
 import net.druidlabs.dotfiles.backup.UndoRecord;
 import net.druidlabs.dotfiles.io.IOTasks;
@@ -23,7 +25,7 @@ import net.druidlabs.dotfiles.util.ExceptionUtil;
 
 /**
  * The {@code .sync} and backup handling push and pull share: reading the record of the last sync, writing a new one,
- * recording that both sides already match, and deleting a backup nothing refers to any more.
+ * recording that both sides already match, writing a backup and deleting one nothing refers to any more.
  * <p>
  * The rule for backups lives here ({@link #replace}, {@link #deleteBackupUnless}): a backup is deleted only once the
  * {@code .sync} on disk no longer names it, so {@code .sync} is always true and its undo record always names a backup
@@ -182,6 +184,17 @@ final class SyncRecorder {
         save(newSnapshot);
 
         deleteBackupUnless(oldBackupHash, backupHashOf(newSnapshot));
+    }
+
+    /**
+     * Backs up the dotfiles an operation is about to replace, for {@code undo}.
+     *
+     * @param dotfiles the dotfiles to back up, even none.
+     * @return the backup's hash, for the undo record.
+     * @throws IOException if the backup can't be written. The backup store leaves no partial file.
+     */
+    @NotNull String backUp(@NotNull Set<Dotfile> dotfiles) throws IOException {
+        return backupStore.save(dotfiles);
     }
 
     /**

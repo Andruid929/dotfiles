@@ -76,11 +76,6 @@ public final class PullOperation {
     private final Persistence persistence;
 
     /**
-     * Where the local dotfiles a pull replaces are kept for {@code undo}.
-     */
-    private final BackupStore backupStore;
-
-    /**
      * Reads and writes {@code .sync}, and deletes backups it no longer names.
      */
     private final SyncRecorder recorder;
@@ -105,7 +100,6 @@ public final class PullOperation {
                          @NotNull BackupStore backupStore, @NotNull Path snapshotPath, @NotNull Clock clock) {
         this.remoteStore = remoteStore;
         this.persistence = persistence;
-        this.backupStore = backupStore;
         this.clock = clock;
 
         this.recorder = new SyncRecorder(snapshotPath, backupStore);
@@ -424,7 +418,7 @@ public final class PullOperation {
      */
     private @NotNull String writeBackup(@NotNull Set<Dotfile> dotfiles) throws SyncException {
         try {
-            return backupStore.save(dotfiles);
+            return recorder.backUp(dotfiles);
 
         } catch (IOException e) {
             String message = ExceptionUtil.describeIOFailure(e,

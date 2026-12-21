@@ -51,11 +51,6 @@ public final class PushOperation {
     private final RemoteStore remoteStore;
 
     /**
-     * Where the remote dotfiles a push replaces are kept for {@code undo}.
-     */
-    private final BackupStore backupStore;
-
-    /**
      * Reads and writes {@code .sync}, and deletes backups it no longer names.
      */
     private final SyncRecorder recorder;
@@ -77,7 +72,6 @@ public final class PushOperation {
     public PushOperation(@NotNull RemoteStore remoteStore, @NotNull BackupStore backupStore, @NotNull Path snapshotPath,
                          @NotNull Clock clock) {
         this.remoteStore = remoteStore;
-        this.backupStore = backupStore;
         this.clock = clock;
 
         this.recorder = new SyncRecorder(snapshotPath, backupStore);
@@ -251,7 +245,7 @@ public final class PushOperation {
     private @NotNull String writeBackup(@NotNull Set<Dotfile> dotfiles, @NotNull String providerName)
             throws SyncException {
         try {
-            return backupStore.save(dotfiles);
+            return recorder.backUp(dotfiles);
 
         } catch (IOException e) {
             String couldNot = "Couldn't back up the dotfiles on " + providerName;

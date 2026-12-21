@@ -1,5 +1,6 @@
 package net.druidlabs.dotfiles.io;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -163,6 +164,21 @@ class IOTasksTest {
         } finally {
             repoCopy.toFile().setWritable(true);
         }
+    }
+
+    @Test
+    void atomicSave_ofBytes_shouldSaveThemExactly_evenWhenTheyAreNotUtf8() throws IOException {
+        Path credentials = folder.resolve("credentials.json");
+
+        Files.writeString(credentials, "{\"installed\":{\"client_id\":\"old\"}}");
+
+        //A client name typed in Latin-1: a String round trip would turn the 0xE9 into a replacement character
+        byte[] downloaded = "{\"installed\":{\"project_id\":\"café\"}}".getBytes(StandardCharsets.ISO_8859_1);
+
+        IOTasks.atomicSave(credentials, downloaded);
+
+        assertArrayEquals(downloaded, Files.readAllBytes(credentials));
+        assertFalse(Files.exists(IOTasks.tempFileFor(credentials)), "The temporary file should have been moved");
     }
 
     @Test

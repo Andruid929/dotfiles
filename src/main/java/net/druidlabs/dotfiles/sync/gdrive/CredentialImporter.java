@@ -93,7 +93,8 @@ final class CredentialImporter {
         try {
             IOTasks.createSyncAuthFolder(gDriveFolderPath);
 
-            Files.write(credentialsJsonPath, contents);
+            //Atomic, so a replace cut short leaves the old file rather than a truncated one
+            IOTasks.atomicSave(credentialsJsonPath, contents);
 
         } catch (IOException e) {
             String message = ExceptionUtil.describeIOFailure(e,

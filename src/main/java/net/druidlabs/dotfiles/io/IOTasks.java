@@ -220,6 +220,20 @@ public final class IOTasks {
      * @throws IOException           if the content couldn't be written or moved into place. The target is unchanged.
      */
     public static void atomicSave(@NotNull Path path, @NotNull String content) throws IOException {
+        atomicSave(path, content.getBytes(StandardCharsets.UTF_8));
+    }
+
+    /**
+     * Saves {@code contentBytes} exactly as given, the same way as {@link #atomicSave(Path, String)}, for a file whose
+     * bytes were checked before saving, such as an imported {@code credentials.json}.
+     *
+     * @param path         the file to save. Its folder must exist.
+     * @param contentBytes what to save.
+     * @throws AccessDeniedException if {@code path} exists but is read-only. Nothing is written.
+     * @throws NoSuchFileException   if {@code path} is a symlink to nothing.
+     * @throws IOException           if the content couldn't be written or moved into place. The target is unchanged.
+     */
+    public static void atomicSave(@NotNull Path path, byte @NotNull [] contentBytes) throws IOException {
         //The move replaces whatever is at the path, so a symlink would become a regular file. Save to the file it
         //points to instead, with the temp file beside that. A link to nothing throws NoSuchFileException
         if (Files.isSymbolicLink(path)) {
@@ -236,8 +250,6 @@ public final class IOTasks {
         Path tempFile = tempFileFor(path);
 
         StandardOpenOption[] openOptions = {StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE};
-
-        byte[] contentBytes = content.getBytes(StandardCharsets.UTF_8);
 
         Set<PosixFilePermission> targetPermissions = posixPermissionsOf(path);
 

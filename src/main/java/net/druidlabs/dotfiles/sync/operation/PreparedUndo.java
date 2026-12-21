@@ -31,15 +31,10 @@ public final class PreparedUndo {
     private final @Nullable SyncSnapshot snapshot;
 
     /**
-     * The backup's canonical text, exactly as checked against its name, or {@code null} if the backup wasn't read: a
-     * first push has none, and it isn't needed when there's nothing to undo or the provider changed.
+     * The backup undo puts back, or {@code null} if it wasn't read: a first push has none, and it isn't needed when
+     * there's nothing to undo or the provider changed.
      */
-    private final @Nullable String backupText;
-
-    /**
-     * The dotfiles in {@link #backupText}, or {@code null} if it wasn't read.
-     */
-    private final @Nullable @Unmodifiable Set<Dotfile> backupDotfiles;
+    private final @Nullable Backup backup;
 
     /**
      * How the side undo would change compares with what it would put back, or {@code null} if that side wasn't read.
@@ -54,20 +49,28 @@ public final class PreparedUndo {
     /**
      * @param undoState      whether the last push or pull can be undone.
      * @param snapshot       the record of the last sync, or {@code null} if there's none.
-     * @param backupText     the backup's text, or {@code null} if it wasn't read.
-     * @param backupDotfiles the dotfiles in it, or {@code null} if it wasn't read. Copied.
-     * @param differences    how the side undo would change compares with the backup, or {@code null}.
-     * @param remoteStore    the store the push went to, or {@code null} when undoing a pull.
+     * @param backup      the backup undo puts back, or {@code null} if it wasn't read.
+     * @param differences how the side undo would change compares with the backup, or {@code null}.
+     * @param remoteStore the store the push went to, or {@code null} when undoing a pull.
      */
-    PreparedUndo(@NotNull UndoState undoState, @Nullable SyncSnapshot snapshot, @Nullable String backupText,
-                 @Nullable Set<Dotfile> backupDotfiles, @Nullable SyncDifferences differences,
-                 @Nullable RemoteStore remoteStore) {
+    PreparedUndo(@NotNull UndoState undoState, @Nullable SyncSnapshot snapshot, @Nullable Backup backup,
+                 @Nullable SyncDifferences differences, @Nullable RemoteStore remoteStore) {
         this.undoState = undoState;
         this.snapshot = snapshot;
-        this.backupText = backupText;
-        this.backupDotfiles = (backupDotfiles == null) ? null : Set.copyOf(backupDotfiles);
+        this.backup = backup;
         this.differences = differences;
         this.remoteStore = remoteStore;
+    }
+
+    /**
+     * For a state found before anything but {@code .sync} was read: nothing to undo, or a push to another provider.
+     *
+     * @param undoState the state.
+     * @param snapshot  the record of the last sync, or {@code null} if there's none.
+     * @return a prepared undo with no backup, differences or store.
+     */
+    static @NotNull PreparedUndo withNothingRead(@NotNull UndoState undoState, @Nullable SyncSnapshot snapshot) {
+        return new PreparedUndo(undoState, snapshot, null, null, null);
     }
 
     /**
@@ -90,7 +93,7 @@ public final class PreparedUndo {
      * replaced nothing, and the backup isn't read when there's nothing to undo or the provider changed.
      */
     public @Nullable @Unmodifiable Set<Dotfile> getBackupDotfiles() {
-        return backupDotfiles;
+        return (backup == null) ? null : backup.dotfiles();
     }
 
     /**
@@ -132,6 +135,20 @@ public final class PreparedUndo {
      * {@code null} if it wasn't read.
      */
     @Nullable String getBackupText() {
-        return backupText;
+        return (backup == null) ? null : backup.text();
+    }
+
+    /**
+     * A backup read back and checked against its name. Its text and dotfiles are read together, so they're either both
+     * there or, with no backup, both missing.
+     *
+     * @param text     its canonical text, exactly as checked.
+     * @param dotfiles the dotfiles in it. Copied.
+     */
+    record Backup(@NotNull String text, @NotNull @Unmodifiable Set<Dotfile> dotfiles) {
+
+        Backup {
+            dotfiles = Set.copyOf(dotfiles);
+        }
     }
 }

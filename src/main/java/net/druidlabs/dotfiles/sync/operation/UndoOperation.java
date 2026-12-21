@@ -139,7 +139,7 @@ public final class UndoOperation {
         UndoRecord undo = (snapshot == null) ? null : snapshot.undo();
 
         if (undo == null) {
-            return new PreparedUndo(UndoState.NOTHING_TO_UNDO, snapshot, null, null, null, null);
+            return PreparedUndo.withNothingRead(UndoState.NOTHING_TO_UNDO, snapshot);
         }
 
         return switch (undo.operation()) {
@@ -347,7 +347,7 @@ public final class UndoOperation {
             throw new IllegalStateException("A pull's undo record always names a backup");
         }
 
-        Backup backup = readBackup(backupHash, "pull");
+        PreparedUndo.Backup backup = readBackup(backupHash, "pull");
 
         String localDotfilesHash = HashHandler.hashDotfiles(localDotfiles);
 
@@ -365,7 +365,7 @@ public final class UndoOperation {
 
         SyncDifferences differences = SyncDifferences.of(localDotfiles, backup.dotfiles());
 
-        return new PreparedUndo(undoState, snapshot, backup.text(), backup.dotfiles(), differences, null);
+        return new PreparedUndo(undoState, snapshot, backup, differences, null);
     }
 
     /**
@@ -388,19 +388,15 @@ public final class UndoOperation {
         SyncProvider syncProvider = remoteStore.getSyncProvider();
 
         if (!syncProvider.getId().equals(snapshot.providerId())) {
-            return new PreparedUndo(UndoState.OTHER_PROVIDER, snapshot, null, null, null, null);
+            return PreparedUndo.withNothingRead(UndoState.OTHER_PROVIDER, snapshot);
         }
 
         String backupHash = undo.backupHash();
 
         //A first push replaced nothing, so it has no backup, and undoing it leaves no dotfiles on the remote
-        Backup backup = (backupHash == null) ? null : readBackup(backupHash, "push");
+        PreparedUndo.Backup backup = (backupHash == null) ? null : readBackup(backupHash, "push");
 
         Set<Dotfile> undoneDotfiles = (backup == null) ? Set.of() : backup.dotfiles();
-
-        Set<Dotfile> backupDotfiles = (backup == null) ? null : backup.dotfiles();
-
-        String backupText = (backup == null) ? null : backup.text();
 
         Optional<FetchResult> fetched = remoteStore.fetch();
 
@@ -408,8 +404,8 @@ public final class UndoOperation {
             //Without a backup, no remote file is what undo leaves
             UndoState undoState = (backup == null) ? UndoState.ALREADY_UNDONE : UndoState.REMOTE_MISSING;
 
-            return new PreparedUndo(undoState, snapshot, backupText, backupDotfiles,
-                    SyncDifferences.of(Set.of(), undoneDotfiles), remoteStore);
+            return new PreparedUndo(undoState, snapshot, backup, SyncDifferences.of(Set.of(), undoneDotfiles),
+                    remoteStore);
         }
 
         FetchResult remote = fetched.get();
@@ -428,8 +424,8 @@ public final class UndoOperation {
             undoState = UndoState.REMOTE_CHANGED;
         }
 
-        return new PreparedUndo(undoState, snapshot, backupText, backupDotfiles,
-                SyncDifferences.of(remoteDotfiles, undoneDotfiles), remoteStore);
+        return new PreparedUndo(undoState, snapshot, backup, SyncDifferences.of(remoteDotfiles, undoneDotfiles),
+                remoteStore);
     }
 
     /**
@@ -463,13 +459,14 @@ public final class UndoOperation {
      * @return the backup's text and dotfiles.
      * @throws SyncException if the backup is missing, damaged, can't be read or can't be parsed.
      */
-    private @NotNull Backup readBackup(@NotNull String hash, @NotNull String operation) throws SyncException {
+    private @NotNull PreparedUndo.Backup readBackup(@NotNull String hash, @NotNull String operation)
+            throws SyncException {
         String theBackup = "The backup of the last " + operation;
 
         try {
             String text = backupStore.read(hash);
 
-            return new Backup(text, JsonHandler.deserialiseToSet(text));
+            return new PreparedUndo.Backup(text, JsonHandler.deserialiseToSet(text));
 
         } catch (NoSuchFileException e) {
             throw new SyncException(theBackup + " is missing, so there's nothing to put back", e);
@@ -502,14 +499,5 @@ public final class UndoOperation {
          * @throws SyncException if there's no store to give, such as with no sync provider set.
          */
         @NotNull RemoteStore get() throws SyncException;
-    }
-
-    /**
-     * A backup read back and checked against its name.
-     *
-     * @param text     its canonical text, exactly as checked.
-     * @param dotfiles the dotfiles in it.
-     */
-    private record Backup(@NotNull String text, @NotNull Set<Dotfile> dotfiles) {
     }
 }

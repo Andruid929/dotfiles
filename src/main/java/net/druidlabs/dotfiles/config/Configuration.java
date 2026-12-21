@@ -16,6 +16,7 @@ import java.util.Map;
 
 import io.github.andruid929.leutils.config.Config;
 import net.druidlabs.dotfiles.constants.FilePaths;
+import net.druidlabs.dotfiles.sync.SyncProvider;
 import net.druidlabs.dotfiles.util.ExceptionUtil;
 import net.druidlabs.dotfiles.util.UserNotification;
 
@@ -235,6 +236,15 @@ public final class Configuration {
         String key = option.getConfigKey();
 
         return Config.get(key);
+    }
+
+    /**
+     * @return the provider set in {@link ConfigOption#SYNC_PROVIDER}, or {@code null} if it's
+     * {@link #EMPTY_CONFIG_VALUE}. Loading and {@link #setConfig} keep only a known provider or that, so no other value
+     * reaches this.
+     */
+    public @Nullable SyncProvider getSyncProvider() {
+        return SyncProvider.fromString(getConfig(ConfigOption.SYNC_PROVIDER));
     }
 
     /**

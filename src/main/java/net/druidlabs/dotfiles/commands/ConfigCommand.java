@@ -105,7 +105,7 @@ public final class ConfigCommand extends CommandAction {
             return ExitCode.USAGE;
         }
 
-        String previousProvider = configuration.getConfig(ConfigOption.SYNC_PROVIDER);
+        SyncProvider previousProvider = configuration.getSyncProvider();
 
         if (resetKey.equalsIgnoreCase("all")) {
             Map<String, String> before = configuration.getAllConfigs();
@@ -180,7 +180,7 @@ public final class ConfigCommand extends CommandAction {
         String configKey = option.getConfigKey();
 
         String previousValue = configuration.getConfig(option);
-        String previousProvider = configuration.getConfig(ConfigOption.SYNC_PROVIDER);
+        SyncProvider previousProvider = configuration.getSyncProvider();
 
         try {
             configuration.setConfig(option, keyAndValue[1]);
@@ -222,22 +222,14 @@ public final class ConfigCommand extends CommandAction {
      * one. Nothing revokes that login on its own, and {@code logout} works on the provider that's set, so it has to be
      * set back first. It doesn't check for a stored login, so {@code config} still runs no sync code.
      */
-    private void warnIfProviderChanged(@NotNull Configuration configuration, @Nullable String previousProvider) {
-        String currentProvider = configuration.getConfig(ConfigOption.SYNC_PROVIDER);
-
-        if (Objects.equals(previousProvider, currentProvider)) {
-            return;
-        }
-
-        SyncProvider oldProvider = previousProvider == null ? null : SyncProvider.fromString(previousProvider);
-
-        if (oldProvider == null) {
+    private void warnIfProviderChanged(@NotNull Configuration configuration, @Nullable SyncProvider previousProvider) {
+        if (previousProvider == null || previousProvider == configuration.getSyncProvider()) {
             return;
         }
 
         UserNotification.notify("Any login to {} is kept. To sign out, set it back with "
-                + "'dotfiles config --set {}:{}' and run 'dotfiles logout'", oldProvider.getName(),
-                ConfigOption.SYNC_PROVIDER.getConfigKey(), oldProvider.getId());
+                + "'dotfiles config --set {}:{}' and run 'dotfiles logout'", previousProvider.getName(),
+                ConfigOption.SYNC_PROVIDER.getConfigKey(), previousProvider.getId());
     }
 
     /**

@@ -21,7 +21,6 @@ import net.druidlabs.dotfiles.commands.sync.PullCommand;
 import net.druidlabs.dotfiles.commands.sync.PushCommand;
 import net.druidlabs.dotfiles.commands.sync.StatusCommand;
 import net.druidlabs.dotfiles.commands.sync.UndoCommand;
-import net.druidlabs.dotfiles.config.ConfigOption;
 import net.druidlabs.dotfiles.constants.FilePaths;
 import net.druidlabs.dotfiles.sync.SyncProvider;
 import net.druidlabs.dotfiles.util.ManifestVersionProvider;
@@ -132,11 +131,9 @@ public class Main implements Callable<Integer> {
         String brokenSaveFileMessage = Worker.getBrokenSaveFileMessage();
 
         if (brokenSaveFileMessage != null && !BrokenSaveFile.mayRun(parseResult)) {
-            String providerId = Worker.getConfiguration().getConfig(ConfigOption.SYNC_PROVIDER);
+            SyncProvider provider = Worker.getConfiguration().getSyncProvider();
 
             UserNotification.notifyFailure(brokenSaveFileMessage);
-            SyncProvider provider = SyncProvider.fromString(providerId);
-
             UserNotification.notifyFailure(BrokenSaveFile.wayOut(FilePaths.SAVE_FILE, provider));
 
             return ExitCode.USAGE;

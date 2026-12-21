@@ -1,7 +1,5 @@
 package net.druidlabs.dotfiles.sync;
 
-import static io.github.andruid929.leutils.stringutil.StringFormatter.interpolate;
-
 import com.fasterxml.jackson.core.JsonProcessingException;
 
 import org.jetbrains.annotations.Contract;
@@ -12,7 +10,6 @@ import java.util.Collection;
 import net.druidlabs.dotfiles.Dotfile;
 import net.druidlabs.dotfiles.Worker;
 import net.druidlabs.dotfiles.config.ConfigOption;
-import net.druidlabs.dotfiles.config.Configuration;
 import net.druidlabs.dotfiles.sync.exceptions.MissingSyncProviderException;
 import net.druidlabs.dotfiles.sync.gdrive.GoogleDriveRemoteStore;
 import net.druidlabs.dotfiles.sync.state.SyncSnapshot;
@@ -34,24 +31,12 @@ public final class SyncWorker {
      *
      * @return a new store for the configured provider.
      * @throws MissingSyncProviderException if no provider is set.
-     * @throws IllegalStateException        if the configured provider is unknown, which loading the config should
-     *                                      have prevented.
      */
-    public static @NotNull RemoteStore getRemoteStore() throws MissingSyncProviderException, IllegalStateException {
-        Configuration configuration = Worker.getConfiguration();
-
-        String syncProviderId = configuration.getConfig(ConfigOption.SYNC_PROVIDER);
-
-        if (syncProviderId.equalsIgnoreCase(Configuration.EMPTY_CONFIG_VALUE)) {
-            throw new MissingSyncProviderException("No sync provider set. Use 'dotfiles config --set SyncProvider:GDrive' to use Google drive");
-        }
-
-        SyncProvider provider = SyncProvider.fromString(syncProviderId);
+    public static @NotNull RemoteStore getRemoteStore() throws MissingSyncProviderException {
+        SyncProvider provider = Worker.getConfiguration().getSyncProvider();
 
         if (provider == null) {
-            String message = interpolate("Unsupported sync provider: {}", syncProviderId);
-
-            throw new IllegalStateException(message);
+            throw new MissingSyncProviderException("No sync provider set. Use 'dotfiles config --set SyncProvider:GDrive' to use Google drive");
         }
 
         return switch (provider) {

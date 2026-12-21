@@ -4,6 +4,8 @@ import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.util.concurrent.Callable;
+
 import io.druidlabs.dotfiles.commands.ConfigCommand;
 import io.druidlabs.dotfiles.commands.ListCommand;
 import io.druidlabs.dotfiles.commands.LogCommand;
@@ -58,7 +60,7 @@ import picocli.CommandLine.RunLast;
                 UndoCommand.class
         }
 )
-public class Main implements Runnable {
+public class Main implements Callable<Integer> {
 
     // Must run before any logger is created, since logback.xml reads these properties when it starts
     static {
@@ -164,10 +166,15 @@ public class Main implements Runnable {
     }
 
     /**
-     * Runs when {@code dotfiles} is called without a subcommand, pointing the user to the help.
+     * Runs when {@code dotfiles} is called without a subcommand, pointing the user to the help. A missing command is
+     * the user's mistake, so it goes to stderr and exits {@code USAGE}, as git exits non-zero when given none.
+     *
+     * @return {@link ExitCode#USAGE}.
      */
     @Override
-    public void run() {
-        UserNotification.notify("Missing command action, run 'dotfiles --help' to see available actions");
+    public Integer call() {
+        UserNotification.notifyFailure("Missing command action, run 'dotfiles --help' to see available actions");
+
+        return ExitCode.USAGE;
     }
 }

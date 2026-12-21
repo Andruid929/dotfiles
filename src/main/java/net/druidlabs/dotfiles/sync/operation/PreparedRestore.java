@@ -87,11 +87,11 @@ public final class PreparedRestore {
     }
 
     /**
-     * @return the remote dotfiles, for {@link PullOperation#executeRestore}, which only runs when
-     * {@link #canRestore()}.
+     * @return the remote dotfiles, once {@link #canRestore()} says there are some, for the command's messages and
+     * {@link PullOperation#executeRestore}.
      * @throws IllegalStateException if there are none to restore from.
      */
-    @NotNull Set<Dotfile> requireRemoteDotfiles() {
+    public @NotNull @Unmodifiable Set<Dotfile> requireRemoteDotfiles() {
         Set<Dotfile> dotfiles = remoteDotfiles;
 
         if (dotfiles == null || dotfiles.isEmpty() || remoteDotfilesHash == null) {

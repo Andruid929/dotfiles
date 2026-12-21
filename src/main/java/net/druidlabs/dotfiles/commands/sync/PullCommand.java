@@ -98,13 +98,13 @@ public final class PullCommand extends SyncOperationCommand {
         SyncState state = preparedPull.getSyncState();
 
         if (state.equals(SyncState.NO_REMOTE)) {
-            notifyAndLog("Nothing to pull, there's no save file on {}", providerName);
+            UserNotification.notify(nothingToPull(providerName, true));
             UserNotification.notify("Use 'dotfiles push' to create one");
 
             return ExitCode.OK;
 
         } else if (preparedPull.isRemoteEmpty()) {
-            notifyAndLog("Nothing to pull, the save file on {} holds no dotfiles", providerName);
+            UserNotification.notify(nothingToPull(providerName, false));
 
             return ExitCode.OK;
         }
@@ -143,11 +143,9 @@ public final class PullCommand extends SyncOperationCommand {
                 SyncMessages.describeDifferences(preparedPull.getDifferences(), providerName).forEach(LOGGER::info);
             }
 
-            case NOTHING_TO_PULL ->
-                    UserNotification.notify("Nothing to pull, there's no save file on {}", providerName);
+            case NOTHING_TO_PULL -> UserNotification.notify(nothingToPull(providerName, true));
 
-            case REMOTE_EMPTY ->
-                    UserNotification.notify("Nothing to pull, the save file on {} holds no dotfiles", providerName);
+            case REMOTE_EMPTY -> UserNotification.notify(nothingToPull(providerName, false));
         }
 
         return ExitCode.OK;
@@ -199,19 +197,15 @@ public final class PullCommand extends SyncOperationCommand {
 
         String providerName = store.getSyncProvider().getName();
 
-        Set<Dotfile> remoteDotfiles = preparedRestore.getRemoteDotfiles();
-
-        if (remoteDotfiles == null || remoteDotfiles.isEmpty()) {
+        if (!preparedRestore.canRestore()) {
             UserNotification.notifyFailure(brokenSaveFileMessage);
-
-            UserNotification.notifyFailure((remoteDotfiles == null)
-                    ? interpolate("Nothing to pull, there's no save file on {}", providerName)
-                    : interpolate("Nothing to pull, the save file on {} holds no dotfiles", providerName));
-
+            UserNotification.notifyFailure(nothingToPull(providerName, !preparedRestore.hasRemote()));
             UserNotification.notifyFailure(fixByHand);
 
             return ExitCode.USAGE;
         }
+
+        Set<Dotfile> remoteDotfiles = preparedRestore.requireRemoteDotfiles();
 
         String holds = interpolate("{} holds {}: {}", providerName, countOf(remoteDotfiles),
                 String.join(", ", remoteDotfiles.stream().map(Dotfile::getKey).sorted().toList()));
@@ -241,6 +235,20 @@ public final class PullCommand extends SyncOperationCommand {
                 countOf(remoteDotfiles), providerName, copy);
 
         return ExitCode.OK;
+    }
+
+    /**
+     * Says there's nothing to pull. It's shown, never logged, since nothing changed, as push's "Nothing to push" and
+     * "already in sync" are.
+     *
+     * @param providerName the provider's display name.
+     * @param fileMissing  {@code true} if there's no save file on the provider, {@code false} if it holds no dotfiles.
+     * @return the message.
+     */
+    private static @NotNull String nothingToPull(@NotNull String providerName, boolean fileMissing) {
+        return fileMissing
+                ? interpolate("Nothing to pull, there's no save file on {}", providerName)
+                : interpolate("Nothing to pull, the save file on {} holds no dotfiles", providerName);
     }
 
     /**

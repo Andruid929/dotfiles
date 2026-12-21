@@ -66,23 +66,18 @@ public final class DriveFileUtil {
     /**
      * @return the query for the app's folder at the top of the user's Drive, left out if it's in the bin.
      */
-    public static @NotNull DriveSearchQuery dotfilesFolderQuery() {
-        return new DriveSearchQuery.Builder("name = '{}'", Names.APP_NAME)
-                .and("mimeType = '{}'", DRIVE_FOLDER_MIME_TYPE)
-                .and("'root' in parents")
-                .and("trashed = false")
-                .build();
+    public static @NotNull String dotfilesFolderQuery() {
+        return String.join(" and ", "name = '" + Names.APP_NAME + "'", "mimeType = '" + DRIVE_FOLDER_MIME_TYPE + "'",
+                "'root' in parents", "trashed = false");
     }
 
     /**
      * @param folderId the Drive ID of the app's folder, from {@link #dotfilesFolderQuery()}.
      * @return the query for the save file in that folder, left out if it's in the bin.
      */
-    public static @NotNull DriveSearchQuery saveFileQuery(@NotNull String folderId) {
-        return new DriveSearchQuery.Builder("name = '{}'", DRIVE_SAVE_FILENAME)
-                .and("'{}' in parents", folderId)
-                .and("trashed = false")
-                .build();
+    public static @NotNull String saveFileQuery(@NotNull String folderId) {
+        return String.join(" and ", "name = '" + DRIVE_SAVE_FILENAME + "'", "'" + folderId + "' in parents",
+                "trashed = false");
     }
 
     /**

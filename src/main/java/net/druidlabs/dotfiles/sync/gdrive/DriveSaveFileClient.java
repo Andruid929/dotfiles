@@ -20,7 +20,6 @@ import net.druidlabs.dotfiles.sync.FetchResult;
 import net.druidlabs.dotfiles.sync.exceptions.RemoteUnreadableException;
 import net.druidlabs.dotfiles.sync.exceptions.SyncException;
 import net.druidlabs.dotfiles.sync.gdrive.files.DriveFileUtil;
-import net.druidlabs.dotfiles.sync.gdrive.files.DriveSearchQuery;
 
 /**
  * The requests made for the save file on Google Drive: finding the app's folder and the save file in it,
@@ -136,18 +135,18 @@ final class DriveSaveFileClient {
     /**
      * Lists the files on Drive matching a query.
      *
-     * @param searchQuery the files to look for.
+     * @param searchQuery the Drive query for the files to look for, from {@link DriveFileUtil}.
      * @param fields      the fields to return for each file, as a Drive fields mask such as {@code files(id)}.
      * @param action      what the search is for, completing "Failed to ..." in the error message.
      * @return the matching files, or {@code null} if Drive left the list out of its answer.
      * @throws SyncException if the request failed, as described by
      *                       {@link DriveErrors#requestFailure(IOException, String)}.
      */
-    private @Nullable List<File> searchDrive(@NotNull DriveSearchQuery searchQuery, @NotNull String fields,
+    private @Nullable List<File> searchDrive(@NotNull String searchQuery, @NotNull String fields,
                                              @NotNull String action) throws SyncException {
         try {
             FileList results = driveService.files().list()
-                    .setQ(searchQuery.getQueryString())
+                    .setQ(searchQuery)
                     .setSpaces("drive")
                     .setFields(fields)
                     .execute();

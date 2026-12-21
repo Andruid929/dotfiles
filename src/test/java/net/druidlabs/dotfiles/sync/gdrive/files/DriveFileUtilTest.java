@@ -96,13 +96,13 @@ class DriveFileUtilTest {
         String expected = "name = 'dotfiles' and mimeType = 'application/vnd.google-apps.folder' "
                 + "and 'root' in parents and trashed = false";
 
-        assertEquals(expected, DriveFileUtil.dotfilesFolderQuery().getQueryString());
+        assertEquals(expected, DriveFileUtil.dotfilesFolderQuery());
     }
 
     @Test
     void saveFileQuery_shouldKeepFindingTheFileEarlierBuildsCreated() {
         String expected = "name = 'dotfiles.json' and '1AbC-x_9' in parents and trashed = false";
 
-        assertEquals(expected, DriveFileUtil.saveFileQuery("1AbC-x_9").getQueryString());
+        assertEquals(expected, DriveFileUtil.saveFileQuery("1AbC-x_9"));
     }
 }

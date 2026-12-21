@@ -77,7 +77,7 @@ public final class UpdateCommand extends CommandAction {
                 return ExitCode.USAGE;
             }
 
-            Path newPath = Path.of(sanitise(pathString));
+            Path newPath = sanitise(pathString);
 
             //-p names the file itself, so a folder would leave a dotfile 'place' can never put back
             if (Files.isDirectory(newPath)) {

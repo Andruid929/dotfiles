@@ -32,7 +32,7 @@ public final class SaveCommand extends CommandAction {
             return ExitCode.USAGE;
         }
 
-        Path fileToRead = Path.of(sanitise(filePath));
+        Path fileToRead = sanitise(filePath);
 
         SourceFile source = readSourceFile(fileToRead, null);
 

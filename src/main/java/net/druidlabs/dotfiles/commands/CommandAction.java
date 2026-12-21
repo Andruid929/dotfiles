@@ -50,11 +50,10 @@ public abstract class CommandAction implements Callable<Integer> {
      * @param path the path to sanitise.
      * @return the full, sanitised path.
      */
-    @NotNull
-    protected final String sanitise(@NotNull String path) {
+    protected final @NotNull Path sanitise(@NotNull String path) {
         Path currentFolder = Path.of("").toAbsolutePath();
 
-        return PathUtil.resolveUserPath(path, currentFolder).toString();
+        return PathUtil.resolveUserPath(path, currentFolder);
     }
 
     /**

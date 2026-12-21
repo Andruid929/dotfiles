@@ -123,7 +123,7 @@ public final class LoginCommand extends CommandAction {
 
         CredentialImportResult result;
 
-        Path source = Path.of(sanitise(credentialsPath));
+        Path source = sanitise(credentialsPath);
 
         try {
             result = store.importCredentials(source, replaceCredentials);

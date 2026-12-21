@@ -3,7 +3,6 @@ package net.druidlabs.dotfiles.commands;
 import static io.github.andruid929.leutils.stringutil.StringFormatter.interpolate;
 
 import java.io.IOException;
-import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
@@ -103,10 +102,9 @@ public final class PlaceCommand extends CommandAction {
         }
 
         try {
-            Path dirs = filePath.getParent();
-
-            if (createMissingDir && dirs != null && Files.notExists(dirs)) {
-                Files.createDirectories(dirs);
+            //Only with -c by now, since a missing folder without it was refused above
+            if (folderMissing) {
+                Files.createDirectories(folder);
             }
 
             placeFile(dotfile.getFileContents(), filePath);
@@ -135,12 +133,6 @@ public final class PlaceCommand extends CommandAction {
      * @throws IOException if the file could not be created or written.
      */
     private void placeFile(String contents, Path file) throws IOException {
-        try {
-            Files.createFile(file);
-
-        } catch (FileAlreadyExistsException _) {
-        }
-
         Files.writeString(file, contents);
 
         notifyAndLog("Successfully placed '{}' in '{}'", file.getFileName(), file.getParent());
@@ -161,7 +153,7 @@ public final class PlaceCommand extends CommandAction {
             return def;
         }
 
-        Path path = Path.of(sanitise(pathOverride));
+        Path path = sanitise(pathOverride);
 
         //Checked on the typed text, since sanitise drops the separator: '~/missing/' would otherwise be a file
         if (Files.isDirectory(path) || PathUtil.endsWithSeparator(pathOverride)) {

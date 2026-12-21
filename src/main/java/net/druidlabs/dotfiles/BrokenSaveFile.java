@@ -9,7 +9,6 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.nio.charset.CharacterCodingException;
-import java.nio.file.FileSystemException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Set;
@@ -73,12 +72,9 @@ public final class BrokenSaveFile {
             return interpolate("Couldn't read '{}' because it is a folder", saveFile);
         }
 
-        if (e instanceof FileSystemException fse) {
-            return interpolate("Couldn't read '{}' because {}", saveFile,
-                    ExceptionUtil.getFileSystemExceptionReason(fse).toLowerCase());
-        }
+        String couldNot = "Couldn't read '" + saveFile + "'";
 
-        return interpolate("Couldn't read '{}'", saveFile);
+        return ExceptionUtil.describeIOFailure(e, couldNot + " because {}", couldNot);
     }
 
     /**

@@ -7,7 +7,6 @@ import org.jetbrains.annotations.NotNull;
 import java.io.IOException;
 import java.nio.file.FileSystemException;
 import java.nio.file.Files;
-import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.List;
 
@@ -115,23 +114,17 @@ public final class PurgeCommand extends CommandAction {
         }
 
         if (!excludeLog) {
+            //Windows refuses to delete a file that's open. Nothing is logged to the file after this
+            LoggerUtil.detachFileAppender();
+
             try {
-                LoggerUtil.detachFileAppender();
-
-                IOTasks.deleteFile(FilePaths.LOG_FILE);
-
-                UserNotification.notify("Successfully deleted log file '{}'", FilePaths.LOG_FILE);
-
-            } catch (NoSuchFileException _) {
-                //Already gone, which is what was asked for
+                //Already gone is what was asked for
+                if (Files.deleteIfExists(FilePaths.LOG_FILE)) {
+                    UserNotification.notify("Successfully deleted log file '{}'", FilePaths.LOG_FILE);
+                }
 
             } catch (IOException e) {
-                //Not logged: the log's appender is detached, and the log is what couldn't be deleted
-                String reason = e instanceof FileSystemException fse
-                        ? ExceptionUtil.getFileSystemExceptionReason(fse)
-                        : e.getClass().getSimpleName();
-
-                UserNotification.notifyFailure("Unable to delete log file '{}': {}", FilePaths.LOG_FILE, reason);
+                notifyAndLogDeleteFailure(e);
 
                 failed = true;
             }
@@ -163,12 +156,10 @@ public final class PurgeCommand extends CommandAction {
         }
 
         try {
-            IOTasks.deleteFile(FilePaths.SAVE_FILE);
-
-            UserNotification.notify("Successfully deleted save file '{}'", FilePaths.SAVE_FILE);
-
-        } catch (NoSuchFileException _) {
-            //Already gone, which is what was asked for, so the rest still runs
+            //Already gone is what was asked for, so the rest still runs
+            if (Files.deleteIfExists(FilePaths.SAVE_FILE)) {
+                UserNotification.notify("Successfully deleted save file '{}'", FilePaths.SAVE_FILE);
+            }
 
         } catch (IOException e) {
             notifyAndLogDeleteFailure(e);
@@ -232,8 +223,11 @@ public final class PurgeCommand extends CommandAction {
         //Before deleting, so a delete that fails partway can't have .config or .files written back into what's left
         Worker.disableSaving();
 
+        //Windows refuses to delete the log while it's open. Nothing is logged to the file after this
+        LoggerUtil.detachFileAppender();
+
         try {
-            IOTasks.deleteFolder(appFolder);
+            boolean _ = IOTasks.deleteFolderIfExists(appFolder);
 
             Worker.clearAllDotfiles();
 
@@ -251,31 +245,18 @@ public final class PurgeCommand extends CommandAction {
     }
 
     /**
-     * Reports and logs a failed delete, naming the file that couldn't be deleted when the exception says which.
+     * Reports and logs a failed delete, naming the file that couldn't be deleted when the exception says which, and
+     * why when {@link ExceptionUtil#describeIOFailure} recognises the reason. Once the log's file appender is
+     * detached, the log line goes nowhere, which is fine: the log is being deleted.
      *
      * @param e why the delete failed.
      */
-    private void notifyAndLogDeleteFailure(IOException e) {
-        if (e instanceof FileSystemException fse) {
+    private void notifyAndLogDeleteFailure(@NotNull IOException e) {
+        String file = (e instanceof FileSystemException fse) ? fse.getFile() : null;
 
-            String file = fse.getFile();
+        String failed = (file == null) ? "Failed to delete one or more files" : "Failed to delete '" + file + "'";
 
-            String reason = ExceptionUtil.getFileSystemExceptionReason(fse);
-
-            String message;
-
-            if (file == null) {
-                message = interpolate("Unable to delete one or more files: {}", reason);
-
-            } else {
-                message = interpolate("Unable to delete '{}': {}", file, reason);
-            }
-
-            notifyAndLogFailureWithException(message, e);
-
-        } else {
-            notifyAndLogFailureWithException("Failed to delete one or more files", e);
-        }
+        notifyAndLogFailureWithException(ExceptionUtil.describeIOFailure(e, failed + " because {}", failed), e);
     }
 
     /**
@@ -315,20 +296,10 @@ public final class PurgeCommand extends CommandAction {
      * @throws IOException if the snapshot or the backups folder exists but could not be deleted.
      */
     private void deleteSyncData() throws IOException {
-        try {
-            IOTasks.deleteFile(FilePaths.SYNC_SNAPSHOT_FILE);
-
-        } catch (NoSuchFileException _) {
-            //Sync snapshot doesn't exist, don't throw
-        }
+        Files.deleteIfExists(FilePaths.SYNC_SNAPSHOT_FILE);
 
         deleteLeftoverTempFile(FilePaths.SYNC_SNAPSHOT_FILE);
 
-        try {
-            IOTasks.deleteFolder(FilePaths.BACKUPS_DIR);
-
-        } catch (NoSuchFileException _) {
-            //Backups folder doesn't exist, don't throw
-        }
+        boolean _ = IOTasks.deleteFolderIfExists(FilePaths.BACKUPS_DIR);
     }
 }

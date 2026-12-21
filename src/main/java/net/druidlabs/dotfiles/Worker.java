@@ -118,17 +118,11 @@ public final class Worker {
             IOTasks.validateAppPaths();
 
         } catch (IOException ioe) {
-            String message;
+            String file = (ioe instanceof FileSystemException fse) ? fse.getFile() : null;
 
-            if (ioe instanceof FileSystemException fse) {
-                String reason = ExceptionUtil.getFileSystemExceptionReason(fse);
+            String create = "Unable to create " + ((file == null) ? "the app files" : "'" + file + "'");
 
-                message = (fse.getFile() == null) ? reason
-                        : interpolate("Unable to create '{}' because {}. Exiting", fse.getFile(), reason.toLowerCase());
-
-            } else {
-                message = "Error occurred initialising program";
-            }
+            String message = ExceptionUtil.describeIOFailure(ioe, create + " because {}. Exiting", create + ". Exiting");
 
             UserNotification.notifyFailure(message);
 

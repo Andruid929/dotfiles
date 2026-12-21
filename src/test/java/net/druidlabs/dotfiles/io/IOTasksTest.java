@@ -11,11 +11,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
-import java.nio.file.AccessDeniedException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AccessDeniedException;
+import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.FileSystemException;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.attribute.PosixFilePermission;
@@ -188,6 +190,66 @@ class IOTasksTest {
         IOTasks.atomicSave(snapshot, "{}");
 
         assertEquals("{}", Files.readString(snapshot));
+    }
+
+    /**
+     * {@code purge --all} on an app folder whose {@code .files} is linked in from a dotfiles repo: the link goes, the
+     * repo file it points to must not.
+     */
+    @Test
+    void deleteFolderIfExists_withALinkInside_shouldDeleteTheLink_notWhatItPointsTo() throws IOException {
+        Path repoCopy = Files.writeString(folder.resolve("repo-files.json"), "[]");
+
+        Path appFolder = Files.createDirectory(folder.resolve("dotfiles"));
+
+        createLink(appFolder.resolve(".files"), repoCopy);
+
+        Files.writeString(appFolder.resolve("events.log"), "log");
+
+        assertTrue(IOTasks.deleteFolderIfExists(appFolder));
+
+        assertFalse(Files.exists(appFolder, LinkOption.NOFOLLOW_LINKS));
+        assertEquals("[]", Files.readString(repoCopy));
+    }
+
+    @Test
+    void deleteFolderIfExists_withNoFolder_shouldSaySoAndDoNothing() throws IOException {
+        assertFalse(IOTasks.deleteFolderIfExists(folder.resolve("backups")));
+    }
+
+    /**
+     * A file where the sync folder should be (a mistaken {@code touch}, or a download saved under the folder's
+     * name): it must be refused, never restricted to the owner as if it were the folder.
+     */
+    @Test
+    void createSyncAuthFolder_withAFileInItsPlace_shouldRefuseAndLeaveIt() throws IOException {
+        assumeTrue(FileSystems.getDefault().supportedFileAttributeViews().contains("posix"));
+
+        Path file = Files.writeString(folder.resolve("GDrive"), "not a folder");
+
+        Set<PosixFilePermission> before = Files.getPosixFilePermissions(file);
+
+        assertThrows(FileAlreadyExistsException.class, () -> IOTasks.createSyncAuthFolder(file));
+
+        assertEquals("not a folder", Files.readString(file));
+        assertEquals(before, Files.getPosixFilePermissions(file));
+    }
+
+    @Test
+    void createSyncAuthFolder_shouldCreateItRestrictedToTheOwner_andStillRestrictOneAlreadyThere() throws IOException {
+        assumeTrue(FileSystems.getDefault().supportedFileAttributeViews().contains("posix"));
+
+        Path syncFolder = folder.resolve("dotfiles").resolve("GDrive");
+
+        IOTasks.createSyncAuthFolder(syncFolder);
+
+        assertEquals(PosixFilePermissions.fromString("rwx------"), Files.getPosixFilePermissions(syncFolder));
+
+        Files.setPosixFilePermissions(syncFolder, PosixFilePermissions.fromString("rwxr-xr-x"));
+
+        IOTasks.createSyncAuthFolder(syncFolder);
+
+        assertEquals(PosixFilePermissions.fromString("rwx------"), Files.getPosixFilePermissions(syncFolder));
     }
 
     @Test

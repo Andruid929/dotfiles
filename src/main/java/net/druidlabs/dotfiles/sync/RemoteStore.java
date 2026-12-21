@@ -3,7 +3,6 @@ package net.druidlabs.dotfiles.sync;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
@@ -41,9 +40,7 @@ public interface RemoteStore {
      * @throws IOException if the credential folder exists but could not be deleted.
      */
     default void discardLocalCredential() throws IOException {
-        if (Files.exists(tokensPath())) {
-            IOTasks.deleteFolder(tokensPath());
-        }
+        boolean _ = IOTasks.deleteFolderIfExists(tokensPath());
     }
 
     /**

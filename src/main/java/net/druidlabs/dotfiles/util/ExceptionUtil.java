@@ -36,18 +36,6 @@ public final class ExceptionUtil {
 
     /**
      * @param e the exception to describe.
-     * @return a short, capitalised reason for {@code e}, for user-facing messages, or {@code "Filesystem error"} for a
-     * kind of failure it doesn't recognise.
-     */
-    @Contract(pure = true)
-    public static @NotNull String getFileSystemExceptionReason(@NotNull FileSystemException e) {
-        String reason = knownReason(e);
-
-        return (reason == null) ? "Filesystem error" : reason;
-    }
-
-    /**
-     * @param e the exception to describe.
      * @return a short, capitalised reason for {@code e}, or {@code null} for a kind of failure this doesn't recognise.
      * The OS's own reason is never used, since it can't be worded into a sentence and Windows translates it.
      */
@@ -65,7 +53,7 @@ public final class ExceptionUtil {
 
     /**
      * Builds a user-facing message for an {@link IOException}, describing the reason when it is a
-     * {@link FileSystemException} of a kind {@link #getFileSystemExceptionReason} recognises, and falling back
+     * {@link FileSystemException} of a kind {@link #knownReason} recognises, and falling back
      * otherwise, since "because filesystem error" says nothing and doesn't read as a sentence. The log keeps the full
      * exception either way.
      *

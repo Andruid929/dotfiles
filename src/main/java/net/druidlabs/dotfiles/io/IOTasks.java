@@ -40,7 +40,6 @@ import java.util.Set;
 import java.util.stream.Stream;
 
 import net.druidlabs.dotfiles.constants.Names;
-import net.druidlabs.dotfiles.util.LoggerUtil;
 
 /**
  * Utility class for general input/output operations.
@@ -59,39 +58,18 @@ public final class IOTasks {
     }
 
     /**
-     * Deletes a file. For the log file, logback's file appender is detached first so the file is not held open.
-     *
-     * @param filePath the file to delete.
-     * @throws NoSuchFileException if the file does not exist.
-     * @throws IOException         if the file could not be deleted.
-     */
-    public static void deleteFile(@NotNull Path filePath) throws IOException {
-        if (Files.notExists(filePath)) {
-            throw new NoSuchFileException(filePath.toString());
-        }
-
-        if (filePath.equals(LOG_FILE)) {
-            LoggerUtil.detachFileAppender();
-        }
-
-        Files.delete(filePath);
-    }
-
-    /**
-     * Deletes a folder and everything in it, deepest first. For the app folder, logback's file appender is detached
-     * first so the log file is not held open. If a deletion fails, whatever was already deleted stays deleted.
+     * Deletes a folder and everything in it, deepest first, like {@link Files#deleteIfExists} for a folder. Links
+     * inside it are deleted, never followed. If a deletion fails, whatever was already deleted stays deleted. A log
+     * file inside it must have logback's file appender detached first ({@code LoggerUtil.detachFileAppender()}), or
+     * Windows refuses to delete it while it's open.
      *
      * @param folderPath the folder to delete.
-     * @throws NoSuchFileException if the folder does not exist.
-     * @throws IOException         if anything in it could not be deleted.
+     * @return {@code true} if it was deleted, {@code false} if it didn't exist.
+     * @throws IOException if anything in it could not be deleted.
      */
-    public static void deleteFolder(@NotNull Path folderPath) throws IOException {
-        if (Files.notExists(folderPath)) {
-            throw new NoSuchFileException(folderPath.toString());
-        }
-
-        if (folderPath.equals(APP_FOLDER_DIR)) {
-            LoggerUtil.detachFileAppender();
+    public static boolean deleteFolderIfExists(@NotNull Path folderPath) throws IOException {
+        if (Files.notExists(folderPath, LinkOption.NOFOLLOW_LINKS)) {
+            return false;
         }
 
         try (Stream<Path> dirStream = Files.walk(folderPath)) {
@@ -101,6 +79,8 @@ public final class IOTasks {
                 Files.delete(path);
             }
         }
+
+        return true;
     }
 
     /**
@@ -134,15 +114,11 @@ public final class IOTasks {
      * itself is restricted, any parent folders created along the way get the default permissions.
      *
      * @param path the folder to create.
-     * @throws IOException if the folder could not be created or restricted.
+     * @throws java.nio.file.FileAlreadyExistsException if something other than a folder is in its place. It's left
+     *                                                  as it is.
+     * @throws IOException                              if the folder could not be created or restricted.
      */
     public static void createSyncAuthFolder(@NotNull Path path) throws IOException {
-        if (Files.exists(path)) {
-            restrictFolderToOwner(path);
-
-            return;
-        }
-
         Files.createDirectories(path);
 
         restrictFolderToOwner(path);
@@ -153,16 +129,11 @@ public final class IOTasks {
      * {@code rwx------}. Otherwise, as on Windows, its ACL is replaced with a single full-control entry for the
      * current user that everything inside inherits.
      *
-     * @param path the folder to restrict.
-     * @throws NoSuchFileException if the folder does not exist.
-     * @throws IOException         if the permissions could not be set, or the file system supports neither POSIX
-     *                             permissions nor ACLs.
+     * @param path the folder to restrict, which exists.
+     * @throws IOException if the permissions could not be set, or the file system supports neither POSIX permissions
+     *                     nor ACLs.
      */
-    public static void restrictFolderToOwner(@NotNull Path path) throws IOException {
-        if (Files.notExists(path)) {
-            throw new NoSuchFileException("Cannot set permissions for a non-existent folder");
-        }
-
+    private static void restrictFolderToOwner(@NotNull Path path) throws IOException {
         FileStore fileStore = Files.getFileStore(path);
 
         if (fileStore.supportsFileAttributeView(PosixFileAttributeView.class)) { // Linux/Mac

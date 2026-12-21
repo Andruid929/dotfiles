@@ -140,7 +140,6 @@ class ExceptionUtilTest {
 
         assertEquals("Failed to save dotfiles", ExceptionUtil.describeIOFailure(e, "Failed to save dotfiles because {}",
                 "Failed to save dotfiles"));
-        assertEquals("Filesystem error", ExceptionUtil.getFileSystemExceptionReason(e));
     }
 
     @Test

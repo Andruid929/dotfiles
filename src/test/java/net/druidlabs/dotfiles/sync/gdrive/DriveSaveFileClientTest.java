@@ -29,6 +29,7 @@ import java.util.Deque;
 import java.util.List;
 import java.util.zip.GZIPInputStream;
 
+import net.druidlabs.dotfiles.sync.exceptions.RemoteUnreadableException;
 import net.druidlabs.dotfiles.sync.exceptions.SyncException;
 import net.druidlabs.dotfiles.sync.gdrive.DriveSaveFileClient.SaveFileDownload;
 import net.druidlabs.dotfiles.sync.gdrive.files.DriveFileUtil;
@@ -304,6 +305,26 @@ class DriveSaveFileClientTest {
 
         assertTrue(drive.sent.get(2).url().contains("/drive/v3/files/" + FILE_ID + "?"), drive.sent.get(2).url());
         assertTrue(drive.sent.get(2).url().contains("alt=media"));
+    }
+
+    @Test
+    void saveFileThatIsNotUtf8_shouldBeRefusedRatherThanReadWithReplacementCharacters() throws SyncException {
+        //"café" saved as Latin-1 by an editor on another machine: the é is a lone 0xE9, which isn't UTF-8
+        byte[] latin1 = SAVE_FILE.getBytes(StandardCharsets.ISO_8859_1);
+
+        ScriptedDrive drive = new ScriptedDrive()
+                .answer(ONE_FOLDER)
+                .answer(saveFileListing(FILE_ID, DriveFileUtil.md5Hex(latin1)))
+                .media(latin1);
+
+        SaveFileDownload download = drive.client().download();
+
+        assertTrue(download.isIntact(), "Drive stored these bytes, so the checksum matches");
+
+        RemoteUnreadableException e = assertThrows(RemoteUnreadableException.class, download::toFetchResult);
+
+        assertEquals("Failed to read the dotfiles on Google Drive. The save file isn't valid UTF-8 text. Fix or delete "
+                + "it on Google Drive, then try again", e.getMessage());
     }
 
     @Test

@@ -10,11 +10,14 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.ByteBuffer;
+import java.nio.charset.CharacterCodingException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 import net.druidlabs.dotfiles.constants.Names;
 import net.druidlabs.dotfiles.sync.FetchResult;
+import net.druidlabs.dotfiles.sync.exceptions.RemoteUnreadableException;
 import net.druidlabs.dotfiles.sync.exceptions.SyncException;
 import net.druidlabs.dotfiles.sync.gdrive.files.DriveFileUtil;
 import net.druidlabs.dotfiles.sync.gdrive.files.DriveSearchQuery;
@@ -378,9 +381,21 @@ final class DriveSaveFileClient {
 
         /**
          * @return the download as a fetch result, with the contents read as UTF-8.
+         * @throws RemoteUnreadableException if the contents aren't UTF-8 text. They're refused rather than read with
+         *                                   replacement characters, which a pull would then save as the dotfiles'
+         *                                   contents, the same way a {@code .files} or a backup that isn't UTF-8 is.
          */
-        @NotNull FetchResult toFetchResult() {
-            return new FetchResult(tag, new String(contents, StandardCharsets.UTF_8));
+        @NotNull FetchResult toFetchResult() throws RemoteUnreadableException {
+            try {
+                //A new decoder reports malformed input rather than replacing it
+                String content = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(contents)).toString();
+
+                return new FetchResult(tag, content);
+
+            } catch (CharacterCodingException e) {
+                throw new RemoteUnreadableException("Failed to read the dotfiles on Google Drive. The save file "
+                        + "isn't valid UTF-8 text. Fix or delete it on Google Drive, then try again", e);
+            }
         }
     }
 }

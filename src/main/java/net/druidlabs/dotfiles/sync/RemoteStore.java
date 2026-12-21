@@ -12,6 +12,7 @@ import net.druidlabs.dotfiles.constants.FilePaths;
 import net.druidlabs.dotfiles.io.IOTasks;
 import net.druidlabs.dotfiles.sync.exceptions.CredentialImportException;
 import net.druidlabs.dotfiles.sync.exceptions.MissingCredentialsException;
+import net.druidlabs.dotfiles.sync.exceptions.RemoteUnreadableException;
 import net.druidlabs.dotfiles.sync.exceptions.SyncAuthenticationException;
 import net.druidlabs.dotfiles.sync.exceptions.SyncException;
 
@@ -100,6 +101,7 @@ public interface RemoteStore {
      *
      * @return the file's contents with its version tag, or an empty {@code Optional} if no remote file exists yet.
      * @throws SyncAuthenticationException if there is no stored credential, or it has expired or been revoked.
+     * @throws RemoteUnreadableException   if the remote file isn't UTF-8 text.
      * @throws SyncException               if the remote could not be reached or rejected the request.
      */
     Optional<FetchResult> fetch() throws SyncException;

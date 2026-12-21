@@ -109,9 +109,7 @@ final class SyncRecorder {
             return "Couldn't read the sync record because it is damaged, " + firstSync;
         }
 
-        return ExceptionUtil.describeIOFailure(e,
-                "Couldn't read the sync record because {}, " + firstSync,
-                "Couldn't read the sync record, " + firstSync);
+        return ExceptionUtil.withReason(e, "Couldn't read the sync record", ", " + firstSync);
     }
 
     /**

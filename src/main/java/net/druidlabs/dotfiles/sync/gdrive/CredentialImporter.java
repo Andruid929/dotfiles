@@ -74,9 +74,7 @@ final class CredentialImporter {
                 existingContents = Files.readAllBytes(credentialsJsonPath);
 
             } catch (IOException e) {
-                String message = ExceptionUtil.describeIOFailure(e,
-                        "Failed to compare with the credentials file in place because {}",
-                        "Failed to compare with the credentials file in place");
+                String message = ExceptionUtil.withReason(e, "Failed to compare with the credentials file in place");
 
                 throw new SyncException(message, e);
             }
@@ -97,9 +95,7 @@ final class CredentialImporter {
             IOTasks.atomicSave(credentialsJsonPath, contents);
 
         } catch (IOException e) {
-            String message = ExceptionUtil.describeIOFailure(e,
-                    "Failed to copy the credentials file into place because {}",
-                    "Failed to copy the credentials file into place");
+            String message = ExceptionUtil.withReason(e, "Failed to copy the credentials file into place");
 
             throw new SyncException(message, e);
         }
@@ -130,9 +126,7 @@ final class CredentialImporter {
             entries.forEach(matches::add);
 
         } catch (IOException e) {
-            String message = ExceptionUtil.describeIOFailure(e,
-                    interpolate("Failed to look inside '{}' because {}", source),
-                    interpolate("Failed to look inside '{}'", source));
+            String message = ExceptionUtil.withReason(e, "Failed to look inside '" + source + "'");
 
             throw new CredentialImportException(message, e);
         }
@@ -177,11 +171,7 @@ final class CredentialImporter {
             return Files.readAllBytes(sourceFile);
 
         } catch (IOException e) {
-            String fallback = interpolate("Failed to read '{}'", sourceFile);
-
-            String message = ExceptionUtil.describeIOFailure(e,
-                    "Failed to read '" + sourceFile + "' because {}",
-                    fallback);
+            String message = ExceptionUtil.withReason(e, "Failed to read '" + sourceFile + "'");
 
             throw new CredentialImportException(message, e);
         }

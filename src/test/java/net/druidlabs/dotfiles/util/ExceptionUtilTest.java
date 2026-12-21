@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.nio.file.AccessDeniedException;
 import java.nio.file.FileSystemException;
+import java.nio.file.NoSuchFileException;
 
 import net.druidlabs.dotfiles.transformer.JsonHandler;
 
@@ -135,24 +136,41 @@ class ExceptionUtilTest {
      * {@link FileSystemException} with the OS's reason: it used to read "because filesystem error".
      */
     @Test
-    void describeIOFailure_forAFileSystemFailureItDoesntRecognise_shouldUseTheFallback() {
+    void withReason_forAFileSystemFailureItDoesntRecognise_shouldLeaveTheReasonOut() {
         var e = new FileSystemException("/home/me/Documents/dotfiles/.files.tmp", null, "Is a directory");
 
-        assertEquals("Failed to save dotfiles", ExceptionUtil.describeIOFailure(e, "Failed to save dotfiles because {}",
-                "Failed to save dotfiles"));
+        assertEquals("Failed to save dotfiles, so nothing above was saved",
+                ExceptionUtil.withReason(e, "Failed to save dotfiles", ", so nothing above was saved"));
     }
 
     @Test
-    void describeIOFailure_forAFileSystemFailureItRecognises_shouldGiveTheReason() {
+    void withReason_forAFileSystemFailureItRecognises_shouldPutTheReasonBetweenHeadAndTail() {
         var e = new AccessDeniedException("/home/me/Documents/dotfiles/.files");
 
+        assertEquals("Failed to save dotfiles because access has been denied, so nothing above was saved",
+                ExceptionUtil.withReason(e, "Failed to save dotfiles", ", so nothing above was saved"));
+
         assertEquals("Failed to save dotfiles because access has been denied",
-                ExceptionUtil.describeIOFailure(e, "Failed to save dotfiles because {}", "Failed to save dotfiles"));
+                ExceptionUtil.withReason(e, "Failed to save dotfiles"));
     }
 
     @Test
-    void describeIOFailure_forAnIOExceptionThatIsntAboutTheFileSystem_shouldUseTheFallback() {
-        assertEquals("Failed to save dotfiles", ExceptionUtil.describeIOFailure(new IOException("Disk quota exceeded"),
-                "Failed to save dotfiles because {}", "Failed to save dotfiles"));
+    void withReason_forAnIOExceptionThatIsntAboutTheFileSystem_shouldLeaveTheReasonOut() {
+        assertEquals("Failed to save dotfiles",
+                ExceptionUtil.withReason(new IOException("Disk quota exceeded"), "Failed to save dotfiles"));
+    }
+
+    /**
+     * A folder named with braces, as some tools name theirs: the head is shown as it is, never read as a template.
+     */
+    @Test
+    void withReason_withBracesInAPath_shouldShowThemAsTheyAre() {
+        var e = new NoSuchFileException("/home/me/{backup}/client_secret.json");
+
+        assertEquals("Failed to read '/home/me/{backup}/client_secret.json' because file does not exist",
+                ExceptionUtil.withReason(e, "Failed to read '/home/me/{backup}/client_secret.json'"));
+
+        assertEquals("Failed to read '/home/me/{}/x' because file does not exist",
+                ExceptionUtil.withReason(e, "Failed to read '/home/me/{}/x'"));
     }
 }

@@ -110,9 +110,7 @@ public final class PlaceCommand extends CommandAction {
             placeFile(dotfile.getFileContents(), filePath);
 
         } catch (IOException e) {
-            String message = ExceptionUtil.describeIOFailure(e,
-                    "Oof tough luck, something bad happened while placing file: {}",
-                    "Oof tough luck, something bad happened while placing file");
+            String message = ExceptionUtil.withReason(e, "Oof tough luck, something bad happened while placing file");
 
             UserNotification.notifyFailure(message);
 

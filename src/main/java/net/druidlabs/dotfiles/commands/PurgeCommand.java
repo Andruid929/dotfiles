@@ -247,7 +247,7 @@ public final class PurgeCommand extends CommandAction {
 
     /**
      * Reports and logs a failed delete, naming the file that couldn't be deleted when the exception says which, and
-     * why when {@link ExceptionUtil#describeIOFailure} recognises the reason. Once the log's file appender is
+     * why when {@link ExceptionUtil#withReason} recognises the reason. Once the log's file appender is
      * detached, the log line goes nowhere, which is fine: the log is being deleted.
      *
      * @param e why the delete failed.
@@ -257,7 +257,7 @@ public final class PurgeCommand extends CommandAction {
 
         String failed = (file == null) ? "Failed to delete one or more files" : "Failed to delete '" + file + "'";
 
-        notifyAndLogFailureWithException(ExceptionUtil.describeIOFailure(e, failed + " because {}", failed), e);
+        notifyAndLogFailureWithException(ExceptionUtil.withReason(e, failed), e);
     }
 
     /**

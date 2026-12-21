@@ -74,7 +74,7 @@ public final class BrokenSaveFile {
 
         String couldNot = "Couldn't read '" + saveFile + "'";
 
-        return ExceptionUtil.describeIOFailure(e, couldNot + " because {}", couldNot);
+        return ExceptionUtil.withReason(e, couldNot);
     }
 
     /**

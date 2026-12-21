@@ -213,7 +213,7 @@ public abstract class CommandAction implements Callable<Integer> {
             } catch (IOException e) {
                 String failed = "Failed to read '" + file + "'";
 
-                notifyAndLogFailureWithException(ExceptionUtil.describeIOFailure(e, failed + " because {}", failed), e);
+                notifyAndLogFailureWithException(ExceptionUtil.withReason(e, failed), e);
 
                 return new SourceFile(null, ExitCode.SOFTWARE);
             }

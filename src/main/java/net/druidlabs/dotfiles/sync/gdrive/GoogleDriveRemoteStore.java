@@ -273,9 +273,7 @@ public final class GoogleDriveRemoteStore implements RemoteStore {
             }
 
         } catch (IOException e) {
-            String errorMessage = ExceptionUtil.describeIOFailure(e,
-                    "The stored login could not be read because {}",
-                    "The stored login could not be read");
+            String errorMessage = ExceptionUtil.withReason(e, "The stored login could not be read");
 
             String message = interpolate("{}. Run 'dotfiles logout --force'", errorMessage);
 
@@ -363,9 +361,7 @@ public final class GoogleDriveRemoteStore implements RemoteStore {
             IOTasks.createSyncAuthFolder(secureFilesPath());
         } catch (IOException e) {
 
-            String message = ExceptionUtil.describeIOFailure(e,
-                    "Failed to create sync folder because {}",
-                    "Failed to create sync folder");
+            String message = ExceptionUtil.withReason(e, "Failed to create sync folder");
 
             throw new SyncException(message, e);
         }
@@ -374,9 +370,9 @@ public final class GoogleDriveRemoteStore implements RemoteStore {
             loadStoredCredential();
 
         } catch (IOException e) {
-            String message = ExceptionUtil.describeIOFailure(e,
-                    "Failed to login, the stored login could not be read because {}. Use 'dotfiles logout --force' to delete it, then login again",
-                    "Failed to login, the stored login could not be read. Use 'dotfiles logout --force' to delete it, then login again");
+            String message = ExceptionUtil.withReason(e,
+                    "Failed to login, the stored login could not be read",
+                    ". Use 'dotfiles logout --force' to delete it, then login again");
 
             throw new SyncException(message, e);
         }
@@ -388,9 +384,7 @@ public final class GoogleDriveRemoteStore implements RemoteStore {
             }
 
         } catch (IOException e) {
-            String message = ExceptionUtil.describeIOFailure(e,
-                    "Failed to establish OAuth flow because {}",
-                    "Failed to establish OAuth flow");
+            String message = ExceptionUtil.withReason(e, "Failed to establish OAuth flow");
 
             throw new SyncException(message, e);
         }
@@ -422,7 +416,7 @@ public final class GoogleDriveRemoteStore implements RemoteStore {
 
         String connection = DriveErrors.connectionFailure(e, failed);
 
-        return (connection != null) ? connection : ExceptionUtil.describeIOFailure(e, failed + " because {}", failed);
+        return (connection != null) ? connection : ExceptionUtil.withReason(e, failed);
     }
 
     @Override
@@ -439,8 +433,7 @@ public final class GoogleDriveRemoteStore implements RemoteStore {
         } catch (IOException e) {
             String failed = "Failed to log out, the local credential couldn't be read";
 
-            String message = ExceptionUtil.describeIOFailure(e, failed + " because {}. " + FORCE_LOGOUT_HINT,
-                    failed + ". " + FORCE_LOGOUT_HINT);
+            String message = ExceptionUtil.withReason(e, failed, ". " + FORCE_LOGOUT_HINT);
 
             throw new SyncException(message, e);
         }
@@ -486,7 +479,7 @@ public final class GoogleDriveRemoteStore implements RemoteStore {
             discardLocalCredential();
 
         } catch (IOException e) {
-            throw new SyncException(ExceptionUtil.describeIOFailure(e, failed + " because {}", failed), e);
+            throw new SyncException(ExceptionUtil.withReason(e, failed), e);
         }
     }
 
@@ -497,9 +490,7 @@ public final class GoogleDriveRemoteStore implements RemoteStore {
             return loadStoredCredential() != null;
         } catch (IOException e) {
 
-            String message = ExceptionUtil.describeIOFailure(e,
-                    "Failed to load stored credential checking for login because {}",
-                    "Failed to load stored credential checking for login");
+            String message = ExceptionUtil.withReason(e, "Failed to load stored credential checking for login");
 
             unloggedErrors.add(message);
 

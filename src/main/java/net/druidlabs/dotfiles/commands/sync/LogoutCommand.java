@@ -53,8 +53,7 @@ public final class LogoutCommand extends CommandAction {
                 store.discardLocalCredential();
 
             } catch (IOException e) {
-                String message = ExceptionUtil.describeIOFailure(e, "Failed to delete local credential because {}",
-                        "Failed to delete local credential");
+                String message = ExceptionUtil.withReason(e, "Failed to delete local credential");
 
                 notifyAndLogFailureWithException(message, e);
 

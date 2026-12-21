@@ -60,8 +60,7 @@ public final class CredentialLoader {
             contents = Files.readString(credentialsJsonPath);
 
         } catch (IOException e) {
-            String message = ExceptionUtil.describeIOFailure(e, "Failed to load Google credentials because {}",
-                    "Failed to load Google credentials");
+            String message = ExceptionUtil.withReason(e, "Failed to load Google credentials");
 
             throw new SyncException(message, e);
         }

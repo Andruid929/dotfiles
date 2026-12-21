@@ -73,9 +73,7 @@ public final class LogCommand extends CommandAction {
             logContents = IOTasks.readLastLines(FilePaths.LOG_FILE, numberOfLines);
 
         } catch (IOException e) {
-            String message = ExceptionUtil.describeIOFailure(e,
-                    "Failed to read log file because {}",
-                    "Failed to read log file");
+            String message = ExceptionUtil.withReason(e, "Failed to read log file");
 
             notifyAndLogFailureWithException(message, e);
 

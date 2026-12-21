@@ -267,10 +267,9 @@ public final class UndoOperation {
                     persistence.save(backupDotfiles);
 
                 } catch (IOException e) {
-                    String message = ExceptionUtil.describeIOFailure(e,
-                            "Couldn't put back the dotfiles this machine had before the pull because {}, so nothing "
-                                    + "was undone",
-                            "Couldn't put back the dotfiles this machine had before the pull, so nothing was undone");
+                    String message = ExceptionUtil.withReason(e,
+                            "Couldn't put back the dotfiles this machine had before the pull",
+                            ", so nothing was undone");
 
                     throw new SyncException(message, e);
                 }
@@ -322,9 +321,7 @@ public final class UndoOperation {
 
         String notSaved = done + ", but the sync record couldn't be saved";
 
-        return ExceptionUtil.describeIOFailure(e,
-                notSaved + " because {}. Run undo again to finish",
-                notSaved + ". Run undo again to finish");
+        return ExceptionUtil.withReason(e, notSaved, ". Run undo again to finish");
     }
 
     /**
@@ -443,9 +440,7 @@ public final class UndoOperation {
             throw new SyncException("Couldn't read the sync record because it is damaged, so nothing was undone", e);
 
         } catch (IOException e) {
-            String message = ExceptionUtil.describeIOFailure(e,
-                    "Couldn't read the sync record because {}, so nothing was undone",
-                    "Couldn't read the sync record, so nothing was undone");
+            String message = ExceptionUtil.withReason(e, "Couldn't read the sync record", ", so nothing was undone");
 
             throw new SyncException(message, e);
         }
@@ -480,9 +475,8 @@ public final class UndoOperation {
             throw new SyncException(theBackup + " can't be read as dotfiles, so nothing was undone", e);
 
         } catch (IOException e) {
-            String message = ExceptionUtil.describeIOFailure(e,
-                    "Couldn't read the backup of the last " + operation + " because {}, so nothing was undone",
-                    "Couldn't read the backup of the last " + operation + ", so nothing was undone");
+            String message = ExceptionUtil.withReason(e,
+                    "Couldn't read the backup of the last " + operation, ", so nothing was undone");
 
             throw new SyncException(message, e);
         }

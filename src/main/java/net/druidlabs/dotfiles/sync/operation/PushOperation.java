@@ -175,8 +175,7 @@ public final class PushOperation {
                 recorder.recordMatch(syncProvider, preparedPush.getLocalDotfilesHash(), oldSnapshot);
 
             } catch (IOException e) {
-                String message = ExceptionUtil.describeIOFailure(e,
-                        "Nothing needed uploading, but the sync record couldn't be saved because {}",
+                String message = ExceptionUtil.withReason(e,
                         "Nothing needed uploading, but the sync record couldn't be saved");
 
                 throw new SyncRecordNotSavedException(message, e);
@@ -223,9 +222,8 @@ public final class PushOperation {
             String uploaded = "The dotfiles were uploaded to " + syncProvider.getName()
                     + ", but the sync record couldn't be saved";
 
-            String message = ExceptionUtil.describeIOFailure(e,
-                    uploaded + " because {}. Push again before changing any dotfiles to record it",
-                    uploaded + ". Push again before changing any dotfiles to record it");
+            String message = ExceptionUtil.withReason(e,
+                    uploaded, ". Push again before changing any dotfiles to record it");
 
             throw new SyncRecordNotSavedException(message, e);
         }
@@ -250,9 +248,7 @@ public final class PushOperation {
         } catch (IOException e) {
             String couldNot = "Couldn't back up the dotfiles on " + providerName;
 
-            String message = ExceptionUtil.describeIOFailure(e,
-                    couldNot + " because {}, so nothing was pushed",
-                    couldNot + ", so nothing was pushed");
+            String message = ExceptionUtil.withReason(e, couldNot, ", so nothing was pushed");
 
             throw new SyncException(message, e);
         }

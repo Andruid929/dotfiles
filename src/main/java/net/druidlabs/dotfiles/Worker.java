@@ -137,8 +137,7 @@ public final class Worker {
 
             String create = "Unable to create " + ((file == null) ? "the app files" : "'" + file + "'");
 
-            exitOnStartFailure(ExceptionUtil.describeIOFailure(ioe, create + " because {}. Exiting",
-                    create + ". Exiting"), ioe);
+            exitOnStartFailure(ExceptionUtil.withReason(ioe, create, ". Exiting"), ioe);
         }
 
         try {
@@ -273,8 +272,7 @@ public final class Worker {
             return interpolate("Failed to process {} for saving{}", what, CHANGES_LOST);
         }
 
-        return ExceptionUtil.describeIOFailure(e, "Failed to save " + what + " because {}" + CHANGES_LOST,
-                "Failed to save " + what + CHANGES_LOST);
+        return ExceptionUtil.withReason(e, "Failed to save " + what, CHANGES_LOST);
     }
 
     /**

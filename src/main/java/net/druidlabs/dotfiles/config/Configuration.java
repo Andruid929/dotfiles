@@ -129,9 +129,7 @@ public final class Configuration {
             config = Config.readConfig(FilePaths.CONFIG_FILE);
 
         } catch (IOException e) {
-            String message = ExceptionUtil.describeIOFailure(e,
-                    "Failed to read config file because {}. Using default configs",
-                    "Failed to read config file. Using default configs");
+            String message = ExceptionUtil.withReason(e, "Failed to read config file", ". Using default configs");
 
             logger.error("Failed to read config file", e);
 

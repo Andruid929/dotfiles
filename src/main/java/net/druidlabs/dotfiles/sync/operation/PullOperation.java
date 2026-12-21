@@ -209,8 +209,7 @@ public final class PullOperation {
                 recorder.recordMatch(syncProvider, remoteDotfilesHash, oldSnapshot);
 
             } catch (IOException e) {
-                String message = ExceptionUtil.describeIOFailure(e,
-                        "Nothing needed pulling, but the sync record couldn't be saved because {}",
+                String message = ExceptionUtil.withReason(e,
                         "Nothing needed pulling, but the sync record couldn't be saved");
 
                 throw new SyncRecordNotSavedException(message, e);
@@ -239,9 +238,7 @@ public final class PullOperation {
 
             String couldNot = "Couldn't save the dotfiles from " + syncProvider.getName();
 
-            String message = ExceptionUtil.describeIOFailure(e,
-                    couldNot + " because {}, so nothing was changed",
-                    couldNot + ", so nothing was changed");
+            String message = ExceptionUtil.withReason(e, couldNot, ", so nothing was changed");
 
             throw new SyncException(message, e);
         }
@@ -262,9 +259,8 @@ public final class PullOperation {
             String saved = "The dotfiles from " + syncProvider.getName()
                     + " were saved on this machine, but the sync record couldn't be saved";
 
-            String message = ExceptionUtil.describeIOFailure(e,
-                    saved + " because {}. Pull again before changing any dotfiles to record it",
-                    saved + ". Pull again before changing any dotfiles to record it");
+            String message = ExceptionUtil.withReason(e,
+                    saved, ". Pull again before changing any dotfiles to record it");
 
             throw new SyncRecordNotSavedException(message, e);
         }
@@ -348,8 +344,7 @@ public final class PullOperation {
 
             String unchanged = ", so the broken save file is unchanged. A copy of it was kept as " + copy;
 
-            String message = ExceptionUtil.describeIOFailure(e, couldNot + " because {}" + unchanged,
-                    couldNot + unchanged);
+            String message = ExceptionUtil.withReason(e, couldNot, unchanged);
 
             throw new SyncException(message, e);
         }
@@ -367,7 +362,7 @@ public final class PullOperation {
             String pullAgain = ". Pull again before changing any dotfiles to record it. The broken save file was "
                     + "kept as " + copy;
 
-            String message = ExceptionUtil.describeIOFailure(e, saved + " because {}" + pullAgain, saved + pullAgain);
+            String message = ExceptionUtil.withReason(e, saved, pullAgain);
 
             throw new SyncRecordNotSavedException(message, e);
         }
@@ -400,9 +395,8 @@ public final class PullOperation {
             throw new FileAlreadyExistsException(Names.BROKEN_COPY_SUFFIX + time);
 
         } catch (IOException e) {
-            String message = ExceptionUtil.describeIOFailure(e,
-                    "Couldn't keep a copy of the broken save file because {}, so nothing was changed",
-                    "Couldn't keep a copy of the broken save file, so nothing was changed");
+            String message = ExceptionUtil.withReason(e,
+                    "Couldn't keep a copy of the broken save file", ", so nothing was changed");
 
             throw new SyncException(message, e);
         }
@@ -421,9 +415,8 @@ public final class PullOperation {
             return recorder.backUp(dotfiles);
 
         } catch (IOException e) {
-            String message = ExceptionUtil.describeIOFailure(e,
-                    "Couldn't back up the dotfiles on this machine because {}, so nothing was pulled",
-                    "Couldn't back up the dotfiles on this machine, so nothing was pulled");
+            String message = ExceptionUtil.withReason(e,
+                    "Couldn't back up the dotfiles on this machine", ", so nothing was pulled");
 
             throw new SyncException(message, e);
         }

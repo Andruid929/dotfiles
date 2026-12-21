@@ -50,27 +50,34 @@ public final class ExceptionUtil {
     }
 
     /**
-     * Builds a user-facing message for an {@link IOException}, describing the reason when it is a
-     * {@link FileSystemException} of a kind {@link #knownReason} recognises, and falling back
-     * otherwise, since "because filesystem error" says nothing and doesn't read as a sentence. The log keeps the full
-     * exception either way.
+     * Builds a user-facing message for an {@link IOException}: {@code head}, then " because " and the reason when it's
+     * a {@link FileSystemException} of a kind {@link #knownReason} recognises, then {@code tail}. Any other failure
+     * gives {@code head} and {@code tail} alone, since "because filesystem error" says nothing, and the OS's own
+     * reason, such as "Is a directory", is in the log (Windows translates it). The parts are joined as they are, never
+     * interpolated, so a path holding {@code {}} is shown as it is.
      *
-     * @param e        the exception to describe.
-     * @param template message template with a single {@code {}} placeholder for the lowercased reason,
-     *                 used when {@code e} is a {@link FileSystemException}.
-     * @param fallback message used when {@code e} is not a {@link FileSystemException}, or is one of a kind with no
-     *                 known reason.
-     * @return the resulting message.
+     * @param e    the exception to describe.
+     * @param head what failed, such as "Failed to read '/home/me/.vimrc'".
+     * @param tail what follows the reason, such as ", so nothing was pushed", or empty.
+     * @return the message.
      */
     @Contract(pure = true)
-    public static @NotNull String describeIOFailure(@NotNull IOException e, @NotNull String template, @NotNull String fallback) {
+    public static @NotNull String withReason(@NotNull IOException e, @NotNull String head, @NotNull String tail) {
         String reason = (e instanceof FileSystemException fse) ? knownReason(fse) : null;
 
-        if (reason != null) {
-            return interpolate(template, reason.toLowerCase(Locale.ROOT));
-        }
+        return (reason == null) ? head + tail : head + " because " + reason.toLowerCase(Locale.ROOT) + tail;
+    }
 
-        return fallback;
+    /**
+     * As {@link #withReason(IOException, String, String)}, with nothing after the reason.
+     *
+     * @param e    the exception to describe.
+     * @param head what failed, such as "Failed to read log file".
+     * @return the message.
+     */
+    @Contract(pure = true)
+    public static @NotNull String withReason(@NotNull IOException e, @NotNull String head) {
+        return withReason(e, head, "");
     }
 
     /**

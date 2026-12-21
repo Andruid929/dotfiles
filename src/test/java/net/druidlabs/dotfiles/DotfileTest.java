@@ -90,6 +90,30 @@ class DotfileTest {
     }
 
     @Test
+    void setPathToFile_shouldMoveFolderAndNameTogether_andShortenTheHomeFolder() {
+        Dotfile dotfile = new Dotfile("nvim", "set number", "~", ".vimrc");
+
+        dotfile.setPathToFile(Path.of(PathFinder.USER_HOME, ".config", "nvim", "init.vim"));
+
+        assertEquals("~/.config/nvim", dotfile.getShortFilePath());
+        assertEquals("init.vim", dotfile.getFilename());
+        assertEquals(Path.of(PathFinder.USER_HOME, ".config", "nvim", "init.vim"), dotfile.getPathToFile());
+    }
+
+    @Test
+    void setPathToFile_withARoot_shouldChangeNothing() {
+        //A root names no file: on Windows a missing drive's 'Z:' isn't a folder, so update can be given one
+        Path root = Path.of(PathFinder.USER_HOME).getRoot();
+
+        Dotfile dotfile = new Dotfile("bashrc", "alias ll='ls -l'", "~", ".bashrc");
+
+        assertThrows(BlankValueException.class, () -> dotfile.setPathToFile(root));
+
+        assertEquals("~", dotfile.getShortFilePath());
+        assertEquals(".bashrc", dotfile.getFilename());
+    }
+
+    @Test
     void setFilename_shouldUpdateFilename() {
         String path = Path.of("/path").toString();
 

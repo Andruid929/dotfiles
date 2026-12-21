@@ -47,7 +47,7 @@ public final class UpdateCommand extends CommandAction {
 
         String k = null;
 
-        String[] pathParts = null;
+        Path newFile = null;
 
         if (newKey != null) {
             k = sanitiseKey(newKey);
@@ -87,23 +87,23 @@ public final class UpdateCommand extends CommandAction {
                 return ExitCode.USAGE;
             }
 
-            try {
-                pathParts = PathUtil.getPathAndFile(newPath);
-
-            } catch (IllegalArgumentException e) {
-                UserNotification.notifyFailure(e.getMessage());
+            //A root that isn't a folder, such as a missing drive's 'Z:\', names no file, which setPathToFile refuses
+            if (newPath.getFileName() == null) {
+                UserNotification.notifyFailure("Cannot use '{}' as the path of '{}' because it names no file", newPath,
+                        key);
 
                 return ExitCode.USAGE;
             }
 
-            if (Path.of(pathParts[0], pathParts[1]).equals(dotfile.getPathToFile())) {
+            if (newPath.equals(dotfile.getPathToFile())) {
                 UserNotification.notify("Path already set to '{}'", dotfile.getPathToFile());
 
-                pathParts = null;
+            } else {
+                newFile = newPath;
             }
         }
 
-        if (doNotRead && k == null && pathParts == null) {
+        if (doNotRead && k == null && newFile == null) {
             UserNotification.notifyFailure("Nothing to change");
             UserNotification.notifyFailure("Give -k or -p, or leave out -d to re-read the file");
 
@@ -113,11 +113,11 @@ public final class UpdateCommand extends CommandAction {
         String contents = null;
 
         if (!doNotRead) {
-            Path fileToRead = pathParts == null ? dotfile.getPathToFile() : Path.of(pathParts[0], pathParts[1]);
+            Path fileToRead = (newFile == null) ? dotfile.getPathToFile() : newFile;
 
             //A saved path that's gone or a folder (put there by hand, or by a build that let 'update -d -p' take one)
             //rather than a mistyped -p, so say how to point the dotfile somewhere else
-            String pathHint = (pathParts != null) ? null
+            String pathHint = (newFile != null) ? null
                     : interpolateAll("Use 'dotfiles update {} -p <file>' to read it from another file, or 'dotfiles "
                     + "update {} -d -p <file>' to only change where it belongs", key);
 
@@ -133,7 +133,7 @@ public final class UpdateCommand extends CommandAction {
             if (contents.equals(dotfile.getFileContents())) {
                 contents = null;
 
-                if (k == null && pathParts == null) {
+                if (k == null && newFile == null) {
                     UserNotification.notify("'{}' is already up to date with '{}'", key, fileToRead);
 
                     return ExitCode.OK;
@@ -159,11 +159,10 @@ public final class UpdateCommand extends CommandAction {
             notifyAndLog("Key '{}' updated to '{}'", key, k);
         }
 
-        if (pathParts != null) {
+        if (newFile != null) {
             Path oldPath = dotfile.getPathToFile();
 
-            dotfile.setFilePath(pathParts[0]);
-            dotfile.setFilename(pathParts[1]);
+            dotfile.setPathToFile(newFile);
 
             notifyAndLog("Path of '{}' updated from '{}' to '{}'", dotfile.getKey(), oldPath, dotfile.getPathToFile());
         }

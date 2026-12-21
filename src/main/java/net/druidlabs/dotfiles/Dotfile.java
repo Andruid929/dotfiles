@@ -221,6 +221,28 @@ public final class Dotfile {
         this.shortFilePath = PathUtil.shortenPath(requireFolder(filePath));
     }
 
+    /**
+     * Moves the dotfile to another file, its folder and name together. Both are checked before either is set, so a
+     * path that names no file never leaves the dotfile in a new folder under its old name. The folder is stored
+     * shortened, as {@link #setFilePath} stores it.
+     *
+     * @param pathToFile the file, with its folder.
+     * @throws BlankValueException if {@code pathToFile} names no file, such as a root, or has no folder. Nothing is
+     *                             changed.
+     */
+    public void setPathToFile(@NotNull Path pathToFile) {
+        Path name = pathToFile.getFileName();
+
+        Path folder = pathToFile.getParent();
+
+        String newFilename = requireText((name == null) ? null : name.toString(), FILENAME_REQUIRED);
+
+        String newFolder = requireFolder((folder == null) ? null : folder.toString());
+
+        this.shortFilePath = PathUtil.shortenPath(newFolder);
+        this.filename = newFilename;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (o == null || getClass() != o.getClass()) return false;

@@ -10,15 +10,18 @@ import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 
 import org.jetbrains.annotations.NotNull;
 
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
 import net.druidlabs.dotfiles.Dotfile;
 import net.druidlabs.dotfiles.exceptions.DuplicateKeysException;
 import net.druidlabs.dotfiles.exceptions.NullDocumentException;
-import net.druidlabs.dotfiles.util.DotfilesUtil;
+import net.druidlabs.dotfiles.exceptions.NullEntriesException;
 
 /**
  * Utility class for converting between Dotfile objects and JSON strings.
@@ -93,15 +96,17 @@ public final class JsonHandler {
     }
 
     /**
-     * Reads a JSON array of dotfiles, checked with {@link DotfilesUtil#validateDotfiles(List)}. The array is read as a
-     * list first, since reading it straight into a set would keep only one dotfile per key and hide the duplicates.
+     * Reads a JSON array of dotfiles, then checks what Jackson doesn't: the document isn't {@code null}, no entry is,
+     * and no two share a key. The array is read as a list first, since reading it straight into a set would keep only
+     * one dotfile per key and hide the duplicates.
      *
      * @param jsonString a JSON array of dotfiles.
      * @return a new, mutable set of the dotfiles.
      * @throws DuplicateKeysException  if more than one dotfile has the same key.
+     * @throws NullEntriesException    if any entry is {@code null}, naming each by number.
      * @throws JsonProcessingException if {@code jsonString} is not a valid array of dotfiles, including when a
-     *                                 dotfile has a blank key or blank contents, an entry is {@code null}, or the
-     *                                 whole document is {@code null} ({@link NullDocumentException}).
+     *                                 dotfile has a blank key or blank contents, or the whole document is
+     *                                 {@code null} ({@link NullDocumentException}).
      */
     public static @NotNull Set<Dotfile> deserialiseToSet(@NotNull String jsonString) throws JsonProcessingException {
         List<Dotfile> dotfiles = mapper.readValue(jsonString, DOT_FILES_LIST_TYPE);
@@ -111,7 +116,47 @@ public final class JsonHandler {
             throw new NullDocumentException("a list of dotfiles");
         }
 
-        return DotfilesUtil.validateDotfiles(dotfiles);
+        List<Integer> nullEntries = new ArrayList<>();
+
+        for (int i = 0; i < dotfiles.size(); i++) {
+            if (dotfiles.get(i) == null) {
+                nullEntries.add(i + 1);
+            }
+        }
+
+        //A null entry would otherwise fail later, outside any handling for a bad file
+        if (!nullEntries.isEmpty()) {
+            throw new NullEntriesException(nullEntries);
+        }
+
+        List<String> duplicateKeys = findDuplicateKeys(dotfiles);
+
+        if (!duplicateKeys.isEmpty()) {
+            throw new DuplicateKeysException(duplicateKeys);
+        }
+
+        return new HashSet<>(dotfiles);
+    }
+
+    /**
+     * @param dotfiles the dotfiles to check, none of them {@code null}.
+     * @return the keys that appear more than once, each listed once, in the order of their second appearance. Empty if
+     * there are none.
+     */
+    private static @NotNull List<String> findDuplicateKeys(@NotNull List<Dotfile> dotfiles) {
+        Set<String> seenKeys = new HashSet<>();
+
+        Set<String> duplicateKeys = new LinkedHashSet<>();
+
+        for (Dotfile dotfile : dotfiles) {
+            String key = dotfile.getKey();
+
+            if (!seenKeys.add(key)) {
+                duplicateKeys.add(key);
+            }
+        }
+
+        return List.copyOf(duplicateKeys);
     }
 
     /**

@@ -1,17 +1,10 @@
 package net.druidlabs.dotfiles.commands;
 
-import static io.github.andruid929.leutils.stringutil.StringFormatter.interpolate;
-
-import org.jetbrains.annotations.NotNull;
-
-import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 
 import net.druidlabs.dotfiles.Dotfile;
 import net.druidlabs.dotfiles.Worker;
 import net.druidlabs.dotfiles.exceptions.BlankValueException;
-import net.druidlabs.dotfiles.util.ExceptionUtil;
 import net.druidlabs.dotfiles.util.PathUtil;
 import net.druidlabs.dotfiles.util.UserNotification;
 import picocli.CommandLine.Command;
@@ -33,31 +26,23 @@ public final class SaveCommand extends CommandAction {
 
     @Override
     public Integer call() {
+        if (filePath.isBlank()) {
+            UserNotification.notifyFailure("Use the '-f' flag to direct me to the file I should read");
+
+            return ExitCode.USAGE;
+        }
+
+        Path fileToRead = Path.of(sanitise(filePath));
+
+        SourceFile source = readSourceFile(fileToRead, null);
+
+        String content = source.contents();
+
+        if (content == null) {
+            return source.exitCode();
+        }
+
         try {
-            Path fileToRead;
-
-            try {
-                fileToRead = getFilePathToRead();
-
-            } catch (CommandUsageException e) {
-                UserNotification.notifyFailure(e.getMessage());
-
-                return ExitCode.USAGE;
-            }
-
-            String content;
-
-            try {
-                content = Files.readString(fileToRead);
-
-            } catch (IOException e) {
-                String message = ExceptionUtil.describeIOFailure(e, "Failed to read target file because {}",
-                        "Failed to read target file");
-
-                notifyAndLogFailureWithException(message, e);
-
-                return ExitCode.SOFTWARE;
-            }
 
             //Without -k the filename is the key, in the same saved form as a typed one: .tmux.conf is tmux_conf
             String sanitisedKey = sanitiseKey(key == null ? fileToRead.getFileName().toString() : key);
@@ -106,37 +91,6 @@ public final class SaveCommand extends CommandAction {
         }
 
         return ExitCode.OK;
-    }
-
-    /**
-     * Resolves the {@code -f} value to the file to save.
-     *
-     * @return the expanded path to an existing file.
-     * @throws CommandUsageException if the path is blank, is a folder or does not exist.
-     */
-    private @NotNull Path getFilePathToRead() throws CommandUsageException {
-        if (filePath.isBlank()) {
-            throw new CommandUsageException("Use the '-f' flag to direct me to the file I should read");
-        }
-
-        String expandedPath = sanitise(filePath);
-
-        Path pathToFile = Path.of(expandedPath);
-
-        if (Files.exists(pathToFile)) {
-
-            if (Files.isDirectory(pathToFile)) {
-                String message = interpolate("I'm called dotFILES not dotFOLDERS: '{}' is a folder", pathToFile);
-
-                throw new CommandUsageException(message);
-            }
-
-            return pathToFile;
-        }
-
-        String message = interpolate("I cannot find the file '{}', you sure it exists?", pathToFile);
-
-        throw new CommandUsageException(message);
     }
 
     private boolean isExistingKey(String key) {

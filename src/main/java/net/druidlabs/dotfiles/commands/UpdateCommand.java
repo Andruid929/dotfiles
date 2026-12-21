@@ -3,17 +3,11 @@ package net.druidlabs.dotfiles.commands;
 import static io.github.andruid929.leutils.stringutil.StringFormatter.interpolate;
 import static io.github.andruid929.leutils.stringutil.StringFormatter.interpolateAll;
 
-import org.jetbrains.annotations.NotNull;
-
-import java.io.IOException;
 import java.nio.file.Files;
-import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 
 import net.druidlabs.dotfiles.Dotfile;
 import net.druidlabs.dotfiles.Worker;
-import net.druidlabs.dotfiles.exceptions.BlankValueException;
-import net.druidlabs.dotfiles.util.ExceptionUtil;
 import net.druidlabs.dotfiles.util.PathUtil;
 import net.druidlabs.dotfiles.util.UserNotification;
 import picocli.CommandLine.Command;
@@ -138,47 +132,18 @@ public final class UpdateCommand extends CommandAction {
         if (!doNotRead) {
             Path fileToRead = pathParts == null ? dotfile.getPathToFile() : Path.of(pathParts[0], pathParts[1]);
 
-            //Only the saved path can be a folder here, since -p was checked above: one put there by hand, or by a build
-            //that let 'update -d -p' take a folder
-            if (Files.isDirectory(fileToRead)) {
-                UserNotification.notifyFailure("Cannot update contents because '{}' is a folder, not a file",
-                        fileToRead);
-                UserNotification.notifyFailure("Use 'dotfiles update {} -p <file>' to read it from a file", key);
+            //A saved path that's gone or a folder (put there by hand, or by a build that let 'update -d -p' take one)
+            //rather than a mistyped -p, so say how to point the dotfile somewhere else
+            String pathHint = (pathParts != null) ? null
+                    : interpolateAll("Use 'dotfiles update {} -p <file>' to read it from another file, or 'dotfiles "
+                    + "update {} -d -p <file>' to only change where it belongs", key);
 
-                return ExitCode.USAGE;
-            }
+            SourceFile source = readSourceFile(fileToRead, pathHint);
 
-            try {
-                contents = readContents(fileToRead);
+            contents = source.contents();
 
-            } catch (BlankValueException e) {
-                UserNotification.notifyFailure("{}, cannot update dotfile", e.getMessage());
-
-                return ExitCode.USAGE;
-
-            } catch (NoSuchFileException e) {
-                String message = interpolate("Cannot update contents because the file '{}' does not exist",
-                        fileToRead);
-
-                notifyAndLogFailure(message);
-
-                //The saved file is gone, rather than a mistyped -p, so say how to point the dotfile somewhere else
-                if (pathParts == null) {
-                    String hint = interpolateAll("Use 'dotfiles update {} -p <file>' to read it from another file, "
-                            + "or 'dotfiles update {} -d -p <file>' to only change where it belongs", key);
-
-                    UserNotification.notifyFailure(hint);
-                }
-
-                return ExitCode.USAGE;
-
-            } catch (IOException e) {
-                String message = ExceptionUtil.describeIOFailure(e, "Failed to update contents because {}",
-                        "Failed to update contents, IO error occurred");
-
-                notifyAndLogFailureWithException(message, e);
-
-                return ExitCode.SOFTWARE;
+            if (contents == null) {
+                return source.exitCode();
             }
 
             //Nothing would be lost by replacing contents with the same contents, so there's nothing to ask
@@ -227,26 +192,6 @@ public final class UpdateCommand extends CommandAction {
         }
 
         return ExitCode.OK;
-    }
-
-    /**
-     * Reads the file a dotfile's contents will be updated from.
-     *
-     * @param path the file to read.
-     * @return the file's contents, never blank.
-     * @throws IOException         if the file could not be read.
-     * @throws BlankValueException if the file is blank.
-     */
-    private @NotNull String readContents(@NotNull Path path) throws IOException, BlankValueException {
-        String contents = Files.readString(path);
-
-        if (contents.isBlank()) {
-            String message = interpolate("Dotfile at '{}' is empty", path);
-
-            throw new BlankValueException(message);
-        }
-
-        return contents;
     }
 
     private boolean isNoOp() {

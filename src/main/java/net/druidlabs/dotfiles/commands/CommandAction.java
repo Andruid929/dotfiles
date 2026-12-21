@@ -3,16 +3,23 @@ package net.druidlabs.dotfiles.commands;
 import static io.github.andruid929.leutils.stringutil.StringFormatter.interpolate;
 
 import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
+import java.io.IOException;
+import java.nio.charset.CharacterCodingException;
+import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.util.Scanner;
 import java.util.concurrent.Callable;
 
+import net.druidlabs.dotfiles.util.ExceptionUtil;
 import net.druidlabs.dotfiles.util.KeyUtil;
 import net.druidlabs.dotfiles.util.PathUtil;
 import net.druidlabs.dotfiles.util.UserNotification;
+import picocli.CommandLine.ExitCode;
 import picocli.CommandLine.Option;
 
 /**
@@ -114,6 +121,70 @@ public abstract class CommandAction implements Callable<Integer> {
      */
     protected final void notifyKeyTaken(@NotNull String key) {
         UserNotification.notifyFailure("A dotfile is already saved under '{}'", key);
+    }
+
+    /**
+     * Reads a file whose contents go into a dotfile, for {@code save} and {@code update}, and reports why when it
+     * can't, so both say the same for the same problem. A folder, a missing file, a file that isn't UTF-8 text and an
+     * empty one are the user's to fix and exit {@code USAGE}; any other failure to read is logged and exits
+     * {@code SOFTWARE}.
+     *
+     * @param file     the file to read, already through {@link #sanitise}.
+     * @param pathHint a line to show after a folder or a missing file, such as how to point the dotfile at another
+     *                 file, or {@code null} for none.
+     * @return the contents, never blank, or, with no contents, the exit code for the failure just reported.
+     */
+    protected final @NotNull SourceFile readSourceFile(@NotNull Path file, @Nullable String pathHint) {
+        String unusablePath = null;
+
+        if (Files.isDirectory(file)) {
+            unusablePath = "I'm called dotFILES not dotFOLDERS: '{}' is a folder";
+
+        } else {
+            try {
+                String contents = Files.readString(file);
+
+                if (!contents.isBlank()) {
+                    return new SourceFile(contents, ExitCode.OK);
+                }
+
+                UserNotification.notifyFailure("'{}' is empty, and I can't save a dotfile with nothing in it", file);
+
+                return new SourceFile(null, ExitCode.USAGE);
+
+            } catch (NoSuchFileException e) {
+                unusablePath = "I cannot find the file '{}', you sure it exists?";
+
+            } catch (CharacterCodingException e) {
+                UserNotification.notifyFailure("I can only save text, and '{}' isn't UTF-8 text", file);
+
+                return new SourceFile(null, ExitCode.USAGE);
+
+            } catch (IOException e) {
+                String failed = "Failed to read '" + file + "'";
+
+                notifyAndLogFailureWithException(ExceptionUtil.describeIOFailure(e, failed + " because {}", failed), e);
+
+                return new SourceFile(null, ExitCode.SOFTWARE);
+            }
+        }
+
+        UserNotification.notifyFailure(unusablePath, file);
+
+        if (pathHint != null) {
+            UserNotification.notifyFailure(pathHint);
+        }
+
+        return new SourceFile(null, ExitCode.USAGE);
+    }
+
+    /**
+     * What {@link #readSourceFile} gave.
+     *
+     * @param contents the file's contents, never blank, or {@code null} if it couldn't be used, which was reported.
+     * @param exitCode {@code OK} with contents, otherwise the code the command returns.
+     */
+    protected record SourceFile(@Nullable String contents, int exitCode) {
     }
 
     /**

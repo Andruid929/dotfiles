@@ -2,8 +2,6 @@ package net.druidlabs.dotfiles.exceptions;
 
 import static io.github.andruid929.leutils.stringutil.StringFormatter.interpolate;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
@@ -11,10 +9,9 @@ import java.util.List;
 /**
  * Exception thrown when more than one dotfile has the same key. Keys are lower-cased, so {@code Bashrc} and
  * {@code bashrc} are the same key. Loading into a set would keep only one dotfile per key and silently lose the others,
- * so duplicates fail instead. It is a {@link JsonProcessingException} so that anything already handling a file that
- * can't be parsed handles duplicates the same way.
+ * so duplicates fail instead.
  */
-public class DuplicateKeysException extends JsonProcessingException {
+public class DuplicateKeysException extends ContentCheckException {
 
     /**
      * The keys that appear more than once, each listed once.

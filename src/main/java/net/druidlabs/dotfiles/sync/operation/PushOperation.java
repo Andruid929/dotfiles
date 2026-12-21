@@ -127,8 +127,7 @@ public final class PushOperation {
         SyncComparison comparison = SyncComparison.compare(remoteStore, recorder, localDotfiles, localDotfilesHash,
                 OPERATION);
 
-        return new PreparedPush(comparison.syncState(), comparison.differences(), localDotfilesCanonical,
-                localDotfilesHash, comparison.remoteDotfiles(), comparison.snapshot(), comparison.warnings());
+        return new PreparedPush(comparison, localDotfilesCanonical, localDotfilesHash);
     }
 
     /**

@@ -43,6 +43,14 @@ record SyncComparison(@NotNull SyncState syncState, @NotNull SyncDifferences dif
     }
 
     /**
+     * @return {@code true} if there's a remote save file and it holds no dotfiles, which push never uploads, so it
+     * was made by hand.
+     */
+    boolean isRemoteEmpty() {
+        return remoteDotfiles != null && remoteDotfiles.isEmpty();
+    }
+
+    /**
      * Compares as {@link #compare(RemoteStore, SyncRecorder, Set, String, String, String)} does, for an operation run
      * again by its own name, as in "then push again".
      *

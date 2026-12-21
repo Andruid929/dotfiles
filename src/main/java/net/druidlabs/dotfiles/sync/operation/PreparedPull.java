@@ -20,14 +20,9 @@ import net.druidlabs.dotfiles.sync.state.SyncState;
 public final class PreparedPull {
 
     /**
-     * How the two sides compare with each other and with the last sync.
+     * How the two sides and the last sync compare, as {@link SyncComparison#compare} found.
      */
-    private final @NotNull SyncState syncState;
-
-    /**
-     * Which dotfiles differ between the two sides.
-     */
-    private final @NotNull SyncDifferences differences;
+    private final @NotNull SyncComparison comparison;
 
     /**
      * This machine's dotfiles, which a pull backs up before replacing them.
@@ -40,40 +35,15 @@ public final class PreparedPull {
     private final @NotNull String localDotfilesHash;
 
     /**
-     * The dotfiles in the remote save file, or {@code null} if there is none.
-     */
-    private final @Nullable @Unmodifiable Set<Dotfile> remoteDotfiles;
-
-    /**
-     * The hash of {@link #remoteDotfiles}, or {@code null} if there's no remote save file.
-     */
-    private final @Nullable String remoteDotfilesHash;
-
-    /**
-     * The usable snapshot of the last sync, or {@code null} if there is none.
-     */
-    private final @Nullable SyncSnapshot snapshot;
-
-    /**
-     * Problems that didn't stop the comparison, to show the user.
-     */
-    private final @NotNull @Unmodifiable List<String> warnings;
-
-    /**
      * @param comparison        how the two sides and the last sync compare.
      * @param localDotfiles     this machine's dotfiles. Copied.
      * @param localDotfilesHash their hash.
      */
     PreparedPull(@NotNull SyncComparison comparison, @NotNull Set<Dotfile> localDotfiles,
                  @NotNull String localDotfilesHash) {
-        this.syncState = comparison.syncState();
-        this.differences = comparison.differences();
+        this.comparison = comparison;
         this.localDotfiles = Set.copyOf(localDotfiles);
         this.localDotfilesHash = localDotfilesHash;
-        this.remoteDotfiles = comparison.remoteDotfiles();
-        this.remoteDotfilesHash = comparison.remoteHash();
-        this.snapshot = comparison.snapshot();
-        this.warnings = comparison.warnings();
     }
 
     /**
@@ -81,7 +51,7 @@ public final class PreparedPull {
      * replaces the local dotfiles, has nothing to do or is a conflict.
      */
     public @NotNull SyncState getSyncState() {
-        return syncState;
+        return comparison.syncState();
     }
 
     /**
@@ -89,7 +59,7 @@ public final class PreparedPull {
      * when a conflict is refused.
      */
     public @NotNull SyncDifferences getDifferences() {
-        return differences;
+        return comparison.differences();
     }
 
     /**
@@ -112,7 +82,7 @@ public final class PreparedPull {
      * remote save file.
      */
     public @Nullable @Unmodifiable Set<Dotfile> getRemoteDotfiles() {
-        return remoteDotfiles;
+        return comparison.remoteDotfiles();
     }
 
     /**
@@ -120,7 +90,7 @@ public final class PreparedPull {
      * {@code null} if there's no remote save file.
      */
     public @Nullable String getRemoteDotfilesHash() {
-        return remoteDotfilesHash;
+        return comparison.remoteHash();
     }
 
     /**
@@ -131,7 +101,7 @@ public final class PreparedPull {
      * @return {@code true} if there's a remote save file and it holds no dotfiles.
      */
     public boolean isRemoteEmpty() {
-        return remoteDotfiles != null && remoteDotfiles.isEmpty();
+        return comparison.isRemoteEmpty();
     }
 
     /**
@@ -140,7 +110,7 @@ public final class PreparedPull {
      * record names the backup to delete once the new one is recorded.
      */
     public @Nullable SyncSnapshot getSnapshot() {
-        return snapshot;
+        return comparison.snapshot();
     }
 
     /**
@@ -148,6 +118,6 @@ public final class PreparedPull {
      * there were none.
      */
     public @NotNull @Unmodifiable List<String> getWarnings() {
-        return warnings;
+        return comparison.warnings();
     }
 }

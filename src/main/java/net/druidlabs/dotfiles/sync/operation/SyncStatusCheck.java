@@ -149,11 +149,7 @@ public final class SyncStatusCheck {
         SyncComparison comparison = SyncComparison.compare(remoteStore, recorder, localDotfiles, localDotfilesHash,
                 OPERATION, RUN_AGAIN);
 
-        Set<Dotfile> remoteDotfiles = comparison.remoteDotfiles();
-
-        boolean remoteEmpty = remoteDotfiles != null && remoteDotfiles.isEmpty();
-
         return new RemoteSyncStatus(comparison.syncState(), comparison.differences(), localDotfiles.isEmpty(),
-                remoteEmpty);
+                comparison.isRemoteEmpty());
     }
 }

@@ -20,14 +20,9 @@ import net.druidlabs.dotfiles.sync.state.SyncState;
 public final class PreparedPush {
 
     /**
-     * How the two sides compare with each other and with the last sync.
+     * How the two sides and the last sync compare, as {@link SyncComparison#compare} found.
      */
-    private final @NotNull SyncState syncState;
-
-    /**
-     * Which dotfiles differ between the two sides.
-     */
-    private final @NotNull SyncDifferences differences;
+    private final @NotNull SyncComparison comparison;
 
     /**
      * The local dotfiles in canonical form, exactly what gets uploaded.
@@ -40,41 +35,15 @@ public final class PreparedPush {
     private final @NotNull String localDotfilesHash;
 
     /**
-     * The dotfiles in the remote save file, or {@code null} if there is none.
-     */
-    private final @Nullable @Unmodifiable Set<Dotfile> remoteDotfiles;
-
-    /**
-     * The usable snapshot of the last sync, or {@code null} if there is none.
-     */
-    private final @Nullable SyncSnapshot snapshot;
-
-    /**
-     * Problems that didn't stop the comparison, to show the user.
-     */
-    private final @NotNull @Unmodifiable List<String> warnings;
-
-    /**
-     * @param syncState              how the two sides compare.
-     * @param differences            which dotfiles differ.
+     * @param comparison             how the two sides and the last sync compare.
      * @param localDotfilesCanonical the local dotfiles in canonical form.
      * @param localDotfilesHash      the hash of {@code localDotfilesCanonical}.
-     * @param remoteDotfiles         the remote dotfiles, or {@code null} if there's no remote save file. Copied.
-     * @param snapshot               the usable snapshot, or {@code null} if there is none.
-     * @param warnings               problems to show the user. Copied.
      */
-    PreparedPush(@NotNull SyncState syncState, @NotNull SyncDifferences differences,
-                 @NotNull String localDotfilesCanonical, @NotNull String localDotfilesHash,
-                 @Nullable Set<Dotfile> remoteDotfiles, @Nullable SyncSnapshot snapshot,
-                 @NotNull List<String> warnings) {
-
-        this.syncState = syncState;
-        this.differences = differences;
+    PreparedPush(@NotNull SyncComparison comparison, @NotNull String localDotfilesCanonical,
+                 @NotNull String localDotfilesHash) {
+        this.comparison = comparison;
         this.localDotfilesCanonical = localDotfilesCanonical;
         this.localDotfilesHash = localDotfilesHash;
-        this.remoteDotfiles = (remoteDotfiles == null) ? null : Set.copyOf(remoteDotfiles);
-        this.snapshot = snapshot;
-        this.warnings = List.copyOf(warnings);
     }
 
     /**
@@ -82,7 +51,7 @@ public final class PreparedPush {
      * uploads, has nothing to do or needs the user to choose.
      */
     public @NotNull SyncState getSyncState() {
-        return syncState;
+        return comparison.syncState();
     }
 
     /**
@@ -90,7 +59,7 @@ public final class PreparedPush {
      * before they choose.
      */
     public @NotNull SyncDifferences getDifferences() {
-        return differences;
+        return comparison.differences();
     }
 
     /**
@@ -114,7 +83,7 @@ public final class PreparedPush {
      * is still backed up.
      */
     public @Nullable @Unmodifiable Set<Dotfile> getRemoteDotfiles() {
-        return remoteDotfiles;
+        return comparison.remoteDotfiles();
     }
 
     /**
@@ -123,7 +92,7 @@ public final class PreparedPush {
      * record names the backup to delete once the new one is recorded.
      */
     public @Nullable SyncSnapshot getSnapshot() {
-        return snapshot;
+        return comparison.snapshot();
     }
 
     /**
@@ -131,6 +100,6 @@ public final class PreparedPush {
      * there were none.
      */
     public @NotNull @Unmodifiable List<String> getWarnings() {
-        return warnings;
+        return comparison.warnings();
     }
 }

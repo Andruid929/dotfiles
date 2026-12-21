@@ -2,6 +2,7 @@ package net.druidlabs.dotfiles.sync.gdrive;
 
 import com.google.api.client.http.ByteArrayContent;
 import com.google.api.services.drive.Drive;
+import com.google.api.services.drive.DriveRequest;
 import com.google.api.services.drive.model.File;
 import com.google.api.services.drive.model.FileList;
 
@@ -49,13 +50,7 @@ final class DriveSaveFileClient {
      * @throws SyncException if finding or downloading the file failed.
      */
     @Nullable SaveFileDownload download() throws SyncException {
-        File dotfilesFolder = findDotfilesFolder();
-
-        if (dotfilesFolder == null) {
-            return null;
-        }
-
-        File saveFile = findSaveFile(dotfilesFolder.getId());
+        File saveFile = findExistingSaveFile();
 
         if (saveFile == null) {
             return null;
@@ -71,6 +66,18 @@ final class DriveSaveFileClient {
         } catch (IOException e) {
             throw DriveErrors.requestFailure(e, "download dotfiles from Google Drive");
         }
+    }
+
+    /**
+     * Finds the save file in the app's folder, for a request that needs both to exist.
+     *
+     * @return the save file with its ID and checksum, or {@code null} if the folder or the file doesn't exist.
+     * @throws SyncException as {@link #findDotfilesFolder()} and {@link #findSaveFile(String)} do.
+     */
+    private @Nullable File findExistingSaveFile() throws SyncException {
+        File dotfilesFolder = findDotfilesFolder();
+
+        return (dotfilesFolder == null) ? null : findSaveFile(dotfilesFolder.getId());
     }
 
     /**
@@ -237,58 +244,29 @@ final class DriveSaveFileClient {
     }
 
     /**
-     * Creates the save file in the app's folder, in one request.
-     *
-     * @param dotfilesFolderId the ID of the app's folder.
-     * @param contentAsBytes   the save file, from {@link DriveFileUtil#encodeForUpload(String)}.
-     * @return the checksum Drive worked out for what it stored, or {@code null} if its answer left it out.
-     * @throws SyncException if the request failed.
+     * Builds an upload request. Building one is itself a request method that can throw, so it's done inside
+     * {@link #sendUpload}'s handling.
      */
-    private @Nullable String createSaveFile(@NotNull String dotfilesFolderId, byte @NotNull [] contentAsBytes)
-            throws SyncException {
-        var byteArrayContent = new ByteArrayContent(DriveFileUtil.DRIVE_SAVE_FILE_MIME_TYPE, contentAsBytes);
-
-        File saveFileMetadata = saveFileMetadata(dotfilesFolderId);
-
-        try {
-            Drive.Files.Create create = driveService.files()
-                    .create(saveFileMetadata, byteArrayContent)
-                    .setFields("md5Checksum");
-
-            create.getMediaHttpUploader().setDirectUploadEnabled(true);
-
-            File result = create.execute();
-
-            return result.getMd5Checksum();
-
-        } catch (IOException e) {
-            throw DriveErrors.requestFailure(e, "upload dotfiles to Google Drive");
-        }
+    @FunctionalInterface
+    private interface UploadRequest {
+        @NotNull DriveRequest<File> build() throws IOException;
     }
 
     /**
-     * Replaces the save file's contents, in one request. The metadata sent is empty, so the file keeps its ID, name
-     * and folder.
+     * Sends an upload of the save file as a single request, asking only for the checksum Drive works out for what it
+     * stored.
      *
-     * @param fileId         the save file's ID.
-     * @param contentAsBytes the save file, from {@link DriveFileUtil#encodeForUpload(String)}.
-     * @return the checksum Drive worked out for what it stored, or {@code null} if its answer left it out.
-     * @throws SyncException if the request failed, including a 404 if the file was deleted since the search.
+     * @param request builds the create or update request, with the content attached.
+     * @return that checksum, or {@code null} if Drive's answer left it out.
+     * @throws SyncException if the request failed, including a 404 for an update of a file deleted since the search.
      */
-    private @Nullable String updateSaveFile(@NotNull String fileId, byte @NotNull [] contentAsBytes)
-            throws SyncException {
-        var byteArrayContent = new ByteArrayContent(DriveFileUtil.DRIVE_SAVE_FILE_MIME_TYPE, contentAsBytes);
-
+    private @Nullable String sendUpload(@NotNull UploadRequest request) throws SyncException {
         try {
-            Drive.Files.Update update = driveService.files()
-                    .update(fileId, new File(), byteArrayContent)
-                    .setFields("md5Checksum");
+            DriveRequest<File> upload = request.build().setFields("md5Checksum");
 
-            update.getMediaHttpUploader().setDirectUploadEnabled(true);
+            upload.getMediaHttpUploader().setDirectUploadEnabled(true);
 
-            File result = update.execute();
-
-            return result.getMd5Checksum();
+            return upload.execute().getMd5Checksum();
 
         } catch (IOException e) {
             throw DriveErrors.requestFailure(e, "upload dotfiles to Google Drive");
@@ -300,13 +278,13 @@ final class DriveSaveFileClient {
      * missing, such as when the file was put in the bin but the folder wasn't. It doesn't check whether another
      * machine uploaded since the last fetch; that is up to the caller.
      *
-     * @param content the save file to upload.
+     * @param saveFileText the save file to upload.
      * @return the save file's new checksum, the tag a later fetch will report.
      * @throws SyncException if the content is too large to fetch back, a request failed, or the checksum Drive
      *                       answered with doesn't match the bytes sent.
      */
-    @NotNull String uploadSaveFile(@NotNull String content) throws SyncException {
-        byte[] contentAsBytes = DriveFileUtil.encodeForUpload(content);
+    @NotNull String uploadSaveFile(@NotNull String saveFileText) throws SyncException {
+        byte[] contentAsBytes = DriveFileUtil.encodeForUpload(saveFileText);
 
         File dotfilesFolder = findDotfilesFolder();
 
@@ -315,9 +293,12 @@ final class DriveSaveFileClient {
         //A folder created just now is empty, so there's no file to search for
         File saveFile = (dotfilesFolder == null) ? null : findSaveFile(folderId);
 
+        var content = new ByteArrayContent(DriveFileUtil.DRIVE_SAVE_FILE_MIME_TYPE, contentAsBytes);
+
+        //An update sends empty metadata, so the file keeps its ID, name and folder
         String checksum = (saveFile == null)
-                ? createSaveFile(folderId, contentAsBytes)
-                : updateSaveFile(saveFile.getId(), contentAsBytes);
+                ? sendUpload(() -> driveService.files().create(saveFileMetadata(folderId), content))
+                : sendUpload(() -> driveService.files().update(saveFile.getId(), new File(), content));
 
         if (checksum == null || !checksum.equals(DriveFileUtil.md5Hex(contentAsBytes))) {
             throw new SyncException("Failed to upload dotfiles to Google Drive, "
@@ -336,9 +317,7 @@ final class DriveSaveFileClient {
      *                       the bin.
      */
     void trashSaveFile() throws SyncException {
-        File dotfilesFolder = findDotfilesFolder();
-
-        File saveFile = (dotfilesFolder == null) ? null : findSaveFile(dotfilesFolder.getId());
+        File saveFile = findExistingSaveFile();
 
         if (saveFile == null) {
             throw new SyncException("Failed to move the save file on Google Drive to the bin, there is none");

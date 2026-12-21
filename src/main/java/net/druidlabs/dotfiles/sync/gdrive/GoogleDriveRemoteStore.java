@@ -241,6 +241,14 @@ public final class GoogleDriveRemoteStore implements RemoteStore {
         return new SyncAuthenticationException("You are not logged in. Run 'dotfiles login' to login");
     }
 
+    /**
+     * @return a client for the save file's requests, on an authorised Drive client.
+     * @throws SyncException as {@link #getDriveService()} does.
+     */
+    private @NotNull DriveSaveFileClient saveFileClient() throws SyncException {
+        return new DriveSaveFileClient(getDriveService());
+    }
+
     private @NotNull Drive getDriveService() throws SyncException {
         Credential credential;
 
@@ -309,7 +317,7 @@ public final class GoogleDriveRemoteStore implements RemoteStore {
      */
     @Override
     public @NotNull Optional<FetchResult> fetch() throws SyncException {
-        DriveSaveFileClient saveFileClient = new DriveSaveFileClient(getDriveService());
+        DriveSaveFileClient saveFileClient = saveFileClient();
 
         SaveFileDownload download = saveFileClient.download();
 
@@ -337,16 +345,12 @@ public final class GoogleDriveRemoteStore implements RemoteStore {
 
     @Override
     public @NotNull String upload(@NotNull String content) throws SyncException {
-        DriveSaveFileClient client = new DriveSaveFileClient(getDriveService());
-
-        return client.uploadSaveFile(content);
+        return saveFileClient().uploadSaveFile(content);
     }
 
     @Override
     public void trash() throws SyncException {
-        DriveSaveFileClient client = new DriveSaveFileClient(getDriveService());
-
-        client.trashSaveFile();
+        saveFileClient().trashSaveFile();
     }
 
     @Override

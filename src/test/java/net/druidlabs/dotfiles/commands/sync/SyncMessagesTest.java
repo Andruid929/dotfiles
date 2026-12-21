@@ -45,6 +45,25 @@ class SyncMessagesTest {
     }
 
     @Test
+    void countOf_shouldUseTheSingularForOneDotfileOnly() {
+        assertEquals("0 dotfiles", SyncMessages.countOf(0));
+        assertEquals("1 dotfile", SyncMessages.countOf(1));
+        assertEquals("11 dotfiles", SyncMessages.countOf(11));
+    }
+
+    @Test
+    void sharedLines_shouldBeTheOnesPushAndPullPrint() {
+        assertEquals("The dotfiles on this machine and on Google Drive are already in sync",
+                SyncMessages.alreadyInSync(DRIVE));
+
+        assertEquals("The dotfiles on this machine and on Google Drive both changed since the last sync",
+                SyncMessages.bothChangedReason(DRIVE));
+
+        assertEquals("There's no record of an earlier sync on this machine, and its dotfiles differ from the ones on "
+                + "Google Drive", SyncMessages.firstSyncReason(DRIVE));
+    }
+
+    @Test
     void refusedBothWays_shouldOnlyBeTrueWhereNeitherSideIsSafe() {
         Set<SyncState> bothWays = EnumSet.of(SyncState.BOTH_CHANGED, SyncState.FIRST_SYNC);
 

@@ -96,19 +96,13 @@ public final class PushCommand extends SyncOperationCommand {
         }
 
         switch (result) {
-            case ALREADY_IN_SYNC ->
-                    UserNotification.notify("The dotfiles on this machine and on {} are already in sync",
-                            providerName);
+            case ALREADY_IN_SYNC -> UserNotification.notify(SyncMessages.alreadyInSync(providerName));
 
             case RECORDED -> notifyAndLog("The dotfiles on this machine already match the ones on {}, so nothing was "
                     + "uploaded. They're now recorded as in sync", providerName);
 
             case UPLOADED -> {
-                int count = localDotfiles.size();
-
-                String noun = (count == 1) ? "dotfile" : "dotfiles";
-
-                notifyAndLog("Pushed {} {} to {}", count, noun, providerName);
+                notifyAndLog("Pushed {} to {}", SyncMessages.countOf(localDotfiles.size()), providerName);
 
                 SyncMessages.describeDifferences(preparedPush.getDifferences(), providerName).forEach(LOGGER::info);
             }
@@ -129,11 +123,9 @@ public final class PushCommand extends SyncOperationCommand {
             case REMOTE_CHANGED -> interpolate("The dotfiles on {} changed since the last sync, and pushing would "
                     + "replace those changes", providerName);
 
-            case BOTH_CHANGED -> interpolate("The dotfiles on this machine and on {} both changed since the last sync",
-                    providerName);
+            case BOTH_CHANGED -> SyncMessages.bothChangedReason(providerName);
 
-            case FIRST_SYNC -> interpolate("There's no record of an earlier sync on this machine, and its dotfiles "
-                    + "differ from the ones on {}", providerName);
+            case FIRST_SYNC -> SyncMessages.firstSyncReason(providerName);
         };
     }
 }

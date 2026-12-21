@@ -21,6 +21,40 @@ final class SyncMessages {
     }
 
     /**
+     * @param count how many dotfiles.
+     * @return the count with the right noun, such as "1 dotfile" or "11 dotfiles".
+     */
+    static @NotNull String countOf(int count) {
+        return count + ((count == 1) ? " dotfile" : " dotfiles");
+    }
+
+    /**
+     * @param providerName the provider's display name.
+     * @return what push and pull say when there's nothing to do.
+     */
+    static @NotNull String alreadyInSync(@NotNull String providerName) {
+        return interpolate("The dotfiles on this machine and on {} are already in sync", providerName);
+    }
+
+    /**
+     * @param providerName the provider's display name.
+     * @return why push and pull refuse {@code BOTH_CHANGED} without {@code --force}.
+     */
+    static @NotNull String bothChangedReason(@NotNull String providerName) {
+        return interpolate("The dotfiles on this machine and on {} both changed since the last sync", providerName);
+    }
+
+    /**
+     * @param providerName the provider's display name.
+     * @return why push and pull refuse {@code FIRST_SYNC} without {@code --force}, which {@code status} also says
+     * for it.
+     */
+    static @NotNull String firstSyncReason(@NotNull String providerName) {
+        return interpolate("There's no record of an earlier sync on this machine, and its dotfiles differ from the "
+                + "ones on {}", providerName);
+    }
+
+    /**
      * Words the line naming {@code push}, saying what it replaces.
      *
      * @param providerName the provider's display name.

@@ -242,8 +242,7 @@ public final class StatusCommand extends SyncCommand {
             case LOCAL_CHANGED -> interpolate("This machine changed since the last sync, {} didn't", providerName);
             case REMOTE_CHANGED -> interpolate("{} changed since the last sync, this machine didn't", providerName);
             case BOTH_CHANGED -> interpolate("This machine and {} both changed since the last sync", providerName);
-            case FIRST_SYNC -> interpolate("There's no record of an earlier sync on this machine, and its dotfiles "
-                    + "differ from the ones on {}", providerName);
+            case FIRST_SYNC -> SyncMessages.firstSyncReason(providerName);
         };
     }
 

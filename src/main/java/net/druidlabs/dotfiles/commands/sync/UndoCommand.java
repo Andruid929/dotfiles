@@ -210,14 +210,13 @@ public final class UndoCommand extends SyncCommand {
                                                   @Nullable Set<Dotfile> backupDotfiles, @NotNull String side) {
         int count = (backupDotfiles == null) ? 0 : backupDotfiles.size();
 
-        String noun = (count == 1) ? "dotfile" : "dotfiles";
+        String dotfiles = SyncMessages.countOf(count);
 
         return switch (result) {
             case RESTORED_LOCAL -> (count == 0)
                     ? interpolate("Undid {}: this machine has no dotfiles again, as before it", undone)
-                    : interpolate("Undid {}: put back the {} {} this machine had before it", undone, count, noun);
-            case RESTORED_REMOTE -> interpolate("Undid {}: put back the {} {} {} had before it", undone, count, noun,
-                    side);
+                    : interpolate("Undid {}: put back the {} this machine had before it", undone, dotfiles);
+            case RESTORED_REMOTE -> interpolate("Undid {}: put back the {} {} had before it", undone, dotfiles, side);
             case TRASHED_REMOTE -> interpolate("Undid {}: moved the save file it created on {} to the bin", undone,
                     side);
             case FINISHED -> interpolate("Finished undoing {}", undone);

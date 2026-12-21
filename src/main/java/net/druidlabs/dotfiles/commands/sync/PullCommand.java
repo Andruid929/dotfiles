@@ -126,19 +126,14 @@ public final class PullCommand extends SyncOperationCommand {
         }
 
         switch (result) {
-            case ALREADY_IN_SYNC ->
-                    UserNotification.notify("The dotfiles on this machine and on {} are already in sync",
-                            providerName);
+            case ALREADY_IN_SYNC -> UserNotification.notify(SyncMessages.alreadyInSync(providerName));
 
             case RECORDED -> notifyAndLog("The dotfiles on this machine already match the ones on {}, so nothing was "
                     + "pulled. They're now recorded as in sync", providerName);
 
             case DOWNLOADED -> {
-                int count = preparedPull.getRemoteDotfiles().size();
-
-                String noun = (count == 1) ? "dotfile" : "dotfiles";
-
-                notifyAndLog("Pulled {} {} from {}", count, noun, providerName);
+                notifyAndLog("Pulled {} from {}", SyncMessages.countOf(preparedPull.getRemoteDotfiles().size()),
+                        providerName);
 
                 SyncMessages.describeDifferences(preparedPull.getDifferences(), providerName).forEach(LOGGER::info);
             }
@@ -207,7 +202,7 @@ public final class PullCommand extends SyncOperationCommand {
 
         Set<Dotfile> remoteDotfiles = preparedRestore.requireRemoteDotfiles();
 
-        String holds = interpolate("{} holds {}: {}", providerName, countOf(remoteDotfiles),
+        String holds = interpolate("{} holds {}: {}", providerName, SyncMessages.countOf(remoteDotfiles.size()),
                 String.join(", ", remoteDotfiles.stream().map(Dotfile::getKey).sorted().toList()));
 
         if (!force) {
@@ -232,7 +227,7 @@ public final class PullCommand extends SyncOperationCommand {
         }
 
         notifyAndLog("Replaced the broken save file with the {} from {}. The broken file was kept as {}",
-                countOf(remoteDotfiles), providerName, copy);
+                SyncMessages.countOf(remoteDotfiles.size()), providerName, copy);
 
         return ExitCode.OK;
     }
@@ -251,16 +246,6 @@ public final class PullCommand extends SyncOperationCommand {
                 : interpolate("Nothing to pull, the save file on {} holds no dotfiles", providerName);
     }
 
-    /**
-     * @param dotfiles the dotfiles to count.
-     * @return the count with the right noun, such as "1 dotfile" or "11 dotfiles".
-     */
-    private static @NotNull String countOf(@NotNull Set<Dotfile> dotfiles) {
-        int count = dotfiles.size();
-
-        return count + ((count == 1) ? " dotfile" : " dotfiles");
-    }
-
     @Override
     protected @Nullable String conflictReason(@NotNull SyncState state, @NotNull String providerName) {
         return switch (state) {
@@ -268,10 +253,8 @@ public final class PullCommand extends SyncOperationCommand {
             case LOCAL_CHANGED ->
                     "The dotfiles on this machine changed since the last sync, and pulling would replace " +
                             "those changes";
-            case BOTH_CHANGED -> interpolate("The dotfiles on this machine and on {} both changed since the last sync",
-                    providerName);
-            case FIRST_SYNC -> interpolate("There's no record of an earlier sync on this machine, and its dotfiles "
-                    + "differ from the ones on {}", providerName);
+            case BOTH_CHANGED -> SyncMessages.bothChangedReason(providerName);
+            case FIRST_SYNC -> SyncMessages.firstSyncReason(providerName);
         };
     }
 }

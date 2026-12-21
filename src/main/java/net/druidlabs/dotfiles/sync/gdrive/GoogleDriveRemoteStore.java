@@ -29,9 +29,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
-import java.net.ConnectException;
-import java.net.SocketTimeoutException;
-import java.net.UnknownHostException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -76,6 +73,12 @@ public final class GoogleDriveRemoteStore implements RemoteStore {
      * machine, so it is fixed.
      */
     private static final String USER_ID = "user";
+
+    /**
+     * What {@link #logout()} suggests when the login can't be revoked or read, since only deleting it is left.
+     */
+    private static final String FORCE_LOGOUT_HINT =
+            "Use 'dotfiles logout --force' to delete the local credential without revoking it";
 
     private static final Logger logger = LoggerFactory.getLogger(GoogleDriveRemoteStore.class);
 
@@ -191,7 +194,7 @@ public final class GoogleDriveRemoteStore implements RemoteStore {
             }
 
             if (!revoked) {
-                throw new SyncException(interpolate("Login revocation failed with code {}", responseCode));
+                throw new SyncException(interpolate("Failed to revoke the login, Google answered {}", responseCode));
             }
 
         } finally {
@@ -415,17 +418,11 @@ public final class GoogleDriveRemoteStore implements RemoteStore {
      * @return the message to show the user.
      */
     private static @NotNull String getLoginErrorMessage(IOException e) {
-        if (e instanceof UnknownHostException || e instanceof ConnectException) {
-            return "Failed to authorise login because you are offline. Try again once you are connected";
+        String failed = "Failed to authorise login";
 
-        } else if (e instanceof SocketTimeoutException) {
-            return "Failed to authorise login, you are on a slow network. Try again later";
+        String connection = DriveErrors.connectionFailure(e, failed);
 
-        } else {
-            return ExceptionUtil.describeIOFailure(e,
-                    "Failed to authorise login because {}",
-                    "Failed to authorise login");
-        }
+        return (connection != null) ? connection : ExceptionUtil.describeIOFailure(e, failed + " because {}", failed);
     }
 
     @Override
@@ -440,79 +437,57 @@ public final class GoogleDriveRemoteStore implements RemoteStore {
             credential = loadStoredCredential();
 
         } catch (IOException e) {
-            throw new SyncException("Failed to logout, error occurred loading local credential. Use --force to delete local credential without revoking the online credential", e);
+            String failed = "Failed to log out, the local credential couldn't be read";
+
+            String message = ExceptionUtil.describeIOFailure(e, failed + " because {}. " + FORCE_LOGOUT_HINT,
+                    failed + ". " + FORCE_LOGOUT_HINT);
+
+            throw new SyncException(message, e);
         }
 
-        if (credential == null) {
-            try {
+        //The refresh token revokes the whole grant, so it's preferred; an access token alone still revokes it. Either
+        //may be missing, so not Objects.requireNonNullElse, which refuses a null fallback
+        String token = null;
 
-                discardLocalCredential();
-            } catch (IOException e) {
-
-                String message = ExceptionUtil.describeIOFailure(e,
-                        "Failed to delete local credential because {}",
-                        "Failed to delete local credential");
-
-                throw new SyncException(message, e);
-            }
-
-            return LogoutResult.NOT_LOGGED_IN;
+        if (credential != null) {
+            token = (credential.getRefreshToken() != null) ? credential.getRefreshToken() : credential.getAccessToken();
         }
 
-        String token;
+        if (token == null) {
+            discardOrThrow("Failed to delete local credential");
 
-        if (credential.getRefreshToken() == null) {
-
-            if (credential.getAccessToken() == null) {
-                try {
-
-                    discardLocalCredential();
-                } catch (IOException e) {
-
-                    String message = ExceptionUtil.describeIOFailure(e,
-                            "Failed to delete local credential because {}",
-                            "Failed to delete local credential");
-
-                    throw new SyncException(message, e);
-                }
-
-                return LogoutResult.DISCARDED_WITHOUT_REVOKE;
-            }
-
-            token = credential.getAccessToken();
-
-        } else {
-            token = credential.getRefreshToken();
+            return (credential == null) ? LogoutResult.NOT_LOGGED_IN : LogoutResult.DISCARDED_WITHOUT_REVOKE;
         }
 
         try {
             revokeToken(token);
 
         } catch (IOException e) {
-            String message = "Could not revoke login";
+            String failed = "Failed to revoke the login";
 
-            if (e instanceof UnknownHostException || e instanceof ConnectException) {
-                message = "Could not revoke login because you are offline. Use --force to delete local credential without revoking the online credential";
+            String connection = DriveErrors.connectionFailure(e, failed);
 
-            } else if (e instanceof SocketTimeoutException) {
-                message = "Could not revoke login, you are on a slow network. Try again later";
-            }
-
-            throw new SyncException(message, e);
+            throw new SyncException((connection == null) ? failed : connection + ". " + FORCE_LOGOUT_HINT, e);
         }
 
+        discardOrThrow("Revoked the login, but failed to delete local credential");
+
+        return LogoutResult.REVOKED;
+    }
+
+    /**
+     * Deletes the local credential, for {@link #logout()}.
+     *
+     * @param failed the start of the message if it can't be deleted, completed with why.
+     * @throws SyncException if it exists but can't be deleted.
+     */
+    private void discardOrThrow(@NotNull String failed) throws SyncException {
         try {
             discardLocalCredential();
 
         } catch (IOException e) {
-            String message = ExceptionUtil.describeIOFailure(e,
-                    "Login revoked but failed to delete local credential because {}",
-                    "Login revoked but failed to delete local credential");
-
-            throw new SyncException(message, e);
+            throw new SyncException(ExceptionUtil.describeIOFailure(e, failed + " because {}", failed), e);
         }
-
-        return LogoutResult.REVOKED;
     }
 
     @Override

@@ -15,6 +15,7 @@ import java.net.ConnectException;
 import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
 import java.util.List;
+import java.util.Objects;
 
 import net.druidlabs.dotfiles.sync.exceptions.SyncAuthenticationException;
 import net.druidlabs.dotfiles.sync.exceptions.SyncException;
@@ -54,13 +55,26 @@ final class DriveErrors {
 
             case HttpResponseException responseException -> responseFailure(responseException, failed);
 
-            case UnknownHostException _, ConnectException _ -> new SyncException(
-                    interpolate("{} because you are offline. Try again once you are connected", failed), e);
+            default -> new SyncException(Objects.requireNonNullElse(connectionFailure(e, failed), failed), e);
+        };
+    }
 
-            case SocketTimeoutException _ -> new SyncException(
-                    interpolate("{}, you are on a slow network. Try again later", failed), e);
+    /**
+     * Words a request that couldn't reach Google: offline, or on a network too slow to answer in time. Shared by every
+     * request, logging in and revoking a login included, so they all say it the same way.
+     *
+     * @param e      why the request failed.
+     * @param failed the start of the message, such as "Failed to revoke the login".
+     * @return the message, or {@code null} if {@code e} is another kind of failure.
+     */
+    static @Nullable String connectionFailure(@NotNull IOException e, @NotNull String failed) {
+        return switch (e) {
+            case UnknownHostException _, ConnectException _ ->
+                    failed + " because you are offline. Try again once you are connected";
 
-            default -> new SyncException(failed, e);
+            case SocketTimeoutException _ -> failed + ", you are on a slow network. Try again later";
+
+            default -> null;
         };
     }
 

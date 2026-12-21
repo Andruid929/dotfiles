@@ -12,6 +12,7 @@ import org.slf4j.LoggerFactory;
 import java.io.IOException;
 import java.nio.file.FileSystemException;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -163,21 +164,50 @@ public final class Worker {
     }
 
     /**
-     * Shuts down the worker: saves the configs, and the dotfiles if a command changed them since {@link #start()}
-     * loaded them, unless saving was disabled. A run that changed nothing never writes the save file, so a read-only
-     * one, which is refused on every system, only stops the runs that change it.
+     * Shuts down the worker: saves the configs if one changed, and the dotfiles if a command changed them since
+     * {@link #start()} loaded them, unless saving was disabled. A run that changed nothing never writes either file,
+     * so a read-only one, which is refused on every system, only stops the runs that change it.
      *
      * @return the exit code the run must end with if it isn't {@code OK}: {@code OK} when everything that needed
-     * saving was saved, {@code USAGE} when the save file is read-only, since the user made it so and can undo it, and
-     * {@code SOFTWARE} for any other failure. A failure has already been reported, and the run's changes are lost.
+     * saving was saved, {@code USAGE} when a file is read-only, since the user made it so and can undo it, and
+     * {@code SOFTWARE} for any other failure, which wins if both files failed. A failure has already been reported,
+     * and the run's changes to that file are lost.
      */
     public static int dismiss() {
         if (!savingEnabled) {
             return CommandLine.ExitCode.OK;
         }
 
-        configuration.saveConfigs();
+        int configsExitCode = saveConfigs();
+        int dotfilesExitCode = saveDotfiles();
 
+        if (configsExitCode == CommandLine.ExitCode.SOFTWARE || dotfilesExitCode == CommandLine.ExitCode.SOFTWARE) {
+            return CommandLine.ExitCode.SOFTWARE;
+        }
+
+        return (configsExitCode != CommandLine.ExitCode.OK) ? configsExitCode : dotfilesExitCode;
+    }
+
+    /**
+     * @return {@code OK}, or the exit code {@link #reportSaveFailure} picked.
+     */
+    private static int saveConfigs() {
+        try {
+            configuration.saveConfigs();
+
+            return CommandLine.ExitCode.OK;
+
+        } catch (IOException e) {
+            return reportSaveFailure(FilePaths.CONFIG_FILE, "configs", e);
+        }
+    }
+
+    /**
+     * Saves the dotfiles unless they still match what {@link #start()} loaded.
+     *
+     * @return {@code OK}, or the exit code {@link #reportSaveFailure} picked.
+     */
+    private static int saveDotfiles() {
         if (loadedFingerprint != null && loadedFingerprint.matches(loadedDotFilesSet)) {
             return CommandLine.ExitCode.OK;
         }
@@ -188,52 +218,65 @@ public final class Worker {
             return CommandLine.ExitCode.OK;
 
         } catch (IOException e) {
-            //Checked after the failure, so a save file that's read-only for some other reason still gets this message
-            if (Files.exists(FilePaths.SAVE_FILE) && !Files.isWritable(FilePaths.SAVE_FILE)) {
-                String message = interpolate("Failed to save dotfiles because '{}' is read-only{}", FilePaths.SAVE_FILE,
-                        CHANGES_LOST);
+            return reportSaveFailure(FilePaths.SAVE_FILE, "dotfiles", e);
+        }
+    }
 
-                UserNotification.notifyFailure(message);
-                UserNotification.notifyFailure(readOnlyFix());
-
-                logger.error(message, e);
-
-                return CommandLine.ExitCode.USAGE;
-            }
-
-            String message = describeSaveFailure(e);
+    /**
+     * Shows and logs why {@code file} couldn't be saved, the same way for the save file and the config file.
+     *
+     * @param file what was being written.
+     * @param what what it holds, as the messages name it ("dotfiles", "configs").
+     * @param e    why it couldn't be saved.
+     * @return {@code USAGE} if {@code file} is read-only, {@code SOFTWARE} otherwise.
+     */
+    private static int reportSaveFailure(@NotNull Path file, @NotNull String what, @NotNull IOException e) {
+        //Checked after the failure, so a file that's read-only for some other reason still gets this message
+        if (Files.exists(file) && !Files.isWritable(file)) {
+            String message = interpolate("Failed to save {} because '{}' is read-only{}", what, file, CHANGES_LOST);
 
             UserNotification.notifyFailure(message);
+            UserNotification.notifyFailure(readOnlyFix(file));
 
             logger.error(message, e);
 
-            return CommandLine.ExitCode.SOFTWARE;
+            return CommandLine.ExitCode.USAGE;
         }
+
+        String message = describeSaveFailure(what, e);
+
+        UserNotification.notifyFailure(message);
+
+        logger.error(message, e);
+
+        return CommandLine.ExitCode.SOFTWARE;
     }
 
     /**
-     * @return how to make the save file writable again on this system, as a hint for the read-only message.
+     * @param file the read-only file.
+     * @return how to make {@code file} writable again on this system, as a hint for the read-only message.
      */
-    private static @NotNull String readOnlyFix() {
+    private static @NotNull String readOnlyFix(@NotNull Path file) {
         if (OperatingSystem.current() == OperatingSystem.WINDOWS) {
             return interpolate("To save changes, clear its read-only attribute (in its Properties, or with "
-                    + "'attrib -r \"{}\"')", FilePaths.SAVE_FILE);
+                    + "'attrib -r \"{}\"')", file);
         }
 
-        return interpolate("To save changes, make it writable with 'chmod u+w \"{}\"'", FilePaths.SAVE_FILE);
+        return interpolate("To save changes, make it writable with 'chmod u+w \"{}\"'", file);
     }
 
     /**
-     * @param e why the dotfiles couldn't be saved.
+     * @param what what couldn't be saved, as the messages name it.
+     * @param e    why it couldn't be saved.
      * @return the message for it, ending with what it means for this run.
      */
-    private static @NotNull String describeSaveFailure(@NotNull IOException e) {
+    private static @NotNull String describeSaveFailure(@NotNull String what, @NotNull IOException e) {
         if (e instanceof JsonProcessingException) {
-            return "Failed to process dotfiles for saving" + CHANGES_LOST;
+            return interpolate("Failed to process {} for saving{}", what, CHANGES_LOST);
         }
 
-        return ExceptionUtil.describeIOFailure(e, "Failed to save dotfiles because {}" + CHANGES_LOST,
-                "Failed to save dotfiles" + CHANGES_LOST);
+        return ExceptionUtil.describeIOFailure(e, "Failed to save " + what + " because {}" + CHANGES_LOST,
+                "Failed to save " + what + CHANGES_LOST);
     }
 
     /**

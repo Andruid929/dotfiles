@@ -145,16 +145,8 @@ public final class Configuration {
      */
     private void loadDefaults() {
         for (ConfigOption option : ConfigOption.values()) {
-
-            setDefaultConfig(option);
+            Config.add(option.getConfigKey(), option.getDefaultValue());
         }
-    }
-
-    /**
-     * Puts {@code option}'s default value into the {@link Config} store.
-     */
-    private void setDefaultConfig(@NotNull ConfigOption option) {
-        Config.add(option.getConfigKey(), option.getDefaultValue());
     }
 
     /**
@@ -165,14 +157,20 @@ public final class Configuration {
      * @throws InvalidConfigException if {@code value} is not valid for the config, or is blank.
      */
     public void setConfig(@NotNull ConfigOption key, String value) throws InvalidConfigException {
-        String normalised = normaliseValue(key, value);
+        changeConfig(key, normaliseValue(key, value));
+    }
 
-        String configKey = key.getConfigKey();
+    /**
+     * Puts {@code value} into the {@link Config} store for {@code option}, marking it for saving only if the value
+     * changed.
+     *
+     * @param value the new value, already in canonical form.
+     */
+    private void changeConfig(@NotNull ConfigOption option, @NotNull String value) {
+        String configKey = option.getConfigKey();
 
-        String currentValue = Config.get(configKey);
-
-        if (!currentValue.equals(normalised)) {
-            Config.add(configKey, normalised);
+        if (!Config.get(configKey).equals(value)) {
+            Config.add(configKey, value);
 
             hasUnsavedChanges = true;
         }
@@ -217,16 +215,7 @@ public final class Configuration {
      * @param option the config to reset.
      */
     public void resetToDefault(@NotNull ConfigOption option) {
-        String configKey = option.getConfigKey();
-        String defaultValue = option.getDefaultValue();
-
-        String currentValue = Config.get(configKey);
-
-        if (!currentValue.equals(defaultValue)) {
-            Config.add(configKey, defaultValue);
-
-            hasUnsavedChanges = true;
-        }
+        changeConfig(option, option.getDefaultValue());
     }
 
     /**
@@ -256,10 +245,14 @@ public final class Configuration {
     }
 
     /**
-     * Writes the configs to {@link FilePaths#CONFIG_FILE} if anything changed. When saving is blocked, the user is
-     * told instead. Failures are reported to the user rather than thrown.
+     * Writes the configs to {@link FilePaths#CONFIG_FILE} if a config changed this run, or a value loaded from it was
+     * rewritten in canonical form. A run that changed nothing never writes it, so a read-only one only stops the runs
+     * that change a config. When saving is blocked, the user is told instead; {@code config} refuses every change
+     * before then, so that's only a guard.
+     *
+     * @throws IOException if the file couldn't be written, for the caller to report.
      */
-    public void saveConfigs() {
+    public void saveConfigs() throws IOException {
         if (!hasUnsavedChanges) {
             return;
         }
@@ -271,17 +264,7 @@ public final class Configuration {
             return;
         }
 
-        try {
-            Config.persistConfig(FilePaths.CONFIG_FILE, false);
-
-        } catch (IOException e) {
-            String message = ExceptionUtil.describeIOFailure(e, "Unable to save configs because {}",
-                    "Unexpected error occurred while saving configs");
-
-            UserNotification.notifyFailure(message);
-
-            logger.error(message, e);
-        }
+        Config.persistConfig(FilePaths.CONFIG_FILE, false);
     }
 
     /**

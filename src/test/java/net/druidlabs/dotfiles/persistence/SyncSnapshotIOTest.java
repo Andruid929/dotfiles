@@ -43,8 +43,6 @@ class SyncSnapshotIOTest {
 
     Path syncFile;
 
-    final SyncSnapshotIO snapshotIO = new SyncSnapshotIO();
-
     @BeforeEach
     void setUp() {
         syncFile = appFolder.resolve(".sync");
@@ -56,16 +54,16 @@ class SyncSnapshotIOTest {
 
     @Test
     void readSnapshot_beforeFirstSync_shouldBeEmpty() throws IOException {
-        assertEquals(Optional.empty(), snapshotIO.readSnapshot(syncFile));
+        assertEquals(Optional.empty(), SyncSnapshotIO.readSnapshot(syncFile));
     }
 
     @Test
     void saveThenRead_withNothingToUndo_shouldGiveTheSameSnapshot() throws IOException {
         SyncSnapshot snapshot = new SyncSnapshot("GDrive", HASH, null);
 
-        snapshotIO.saveSnapshot(syncFile, snapshot);
+        SyncSnapshotIO.saveSnapshot(syncFile, snapshot);
 
-        assertEquals(Optional.of(snapshot), snapshotIO.readSnapshot(syncFile));
+        assertEquals(Optional.of(snapshot), SyncSnapshotIO.readSnapshot(syncFile));
     }
 
     @Test
@@ -73,9 +71,9 @@ class SyncSnapshotIOTest {
         UndoRecord push = new UndoRecord(SyncOperation.PUSH, PERFORMED_AT, EMPTY_HASH, EMPTY_HASH, "a3f1c09b2e");
         SyncSnapshot snapshot = new SyncSnapshot("GDrive", HASH, push);
 
-        snapshotIO.saveSnapshot(syncFile, snapshot);
+        SyncSnapshotIO.saveSnapshot(syncFile, snapshot);
 
-        assertEquals(Optional.of(snapshot), snapshotIO.readSnapshot(syncFile));
+        assertEquals(Optional.of(snapshot), SyncSnapshotIO.readSnapshot(syncFile));
     }
 
     @Test
@@ -83,9 +81,9 @@ class SyncSnapshotIOTest {
         UndoRecord firstPush = new UndoRecord(SyncOperation.PUSH, PERFORMED_AT, null, null, "a3f1c09b2e");
         SyncSnapshot snapshot = new SyncSnapshot("GDrive", HASH, firstPush);
 
-        snapshotIO.saveSnapshot(syncFile, snapshot);
+        SyncSnapshotIO.saveSnapshot(syncFile, snapshot);
 
-        UndoRecord readBack = snapshotIO.readSnapshot(syncFile).orElseThrow().undo();
+        UndoRecord readBack = SyncSnapshotIO.readSnapshot(syncFile).orElseThrow().undo();
 
         assertEquals(firstPush, readBack);
     }
@@ -96,7 +94,7 @@ class SyncSnapshotIOTest {
         Files.writeString(syncFile, """
                 {"providerId":"Dropbox","hash":"%s"}""".formatted(HASH));
 
-        assertEquals("Dropbox", snapshotIO.readSnapshot(syncFile).orElseThrow().providerId());
+        assertEquals("Dropbox", SyncSnapshotIO.readSnapshot(syncFile).orElseThrow().providerId());
     }
 
     @Test
@@ -113,7 +111,7 @@ class SyncSnapshotIOTest {
                 }\r
                 """.formatted(HASH, EMPTY_HASH));
 
-        UndoRecord undo = snapshotIO.readSnapshot(syncFile).orElseThrow().undo();
+        UndoRecord undo = SyncSnapshotIO.readSnapshot(syncFile).orElseThrow().undo();
 
         assertEquals(SyncOperation.PULL, undo.operation());
         assertEquals(EMPTY_HASH, undo.backupHash());
@@ -125,7 +123,7 @@ class SyncSnapshotIOTest {
                 {"providerId":"GDrive","hash":"%s","lastChecked":"2027-01-01T00:00:00Z","undo":{"operation":"PULL","performedAt":"2026-11-25T08:30:00Z","backupHash":"%s","backupSize":1024}}"""
                 .formatted(HASH, EMPTY_HASH));
 
-        assertEquals(HASH, snapshotIO.readSnapshot(syncFile).orElseThrow().hash());
+        assertEquals(HASH, SyncSnapshotIO.readSnapshot(syncFile).orElseThrow().hash());
     }
 
     @Test
@@ -133,7 +131,7 @@ class SyncSnapshotIOTest {
         Files.writeString(syncFile, """
                 {"providerId":"GDrive","hash":"7f16cf86d1391b63""");
 
-        assertThrows(JsonProcessingException.class, () -> snapshotIO.readSnapshot(syncFile));
+        assertThrows(JsonProcessingException.class, () -> SyncSnapshotIO.readSnapshot(syncFile));
     }
 
     @Test
@@ -142,7 +140,7 @@ class SyncSnapshotIOTest {
         for (String blank : new String[]{"", "   ", "\r\n\r\n"}) {
             Files.writeString(syncFile, blank);
 
-            assertThrows(JsonProcessingException.class, () -> snapshotIO.readSnapshot(syncFile),
+            assertThrows(JsonProcessingException.class, () -> SyncSnapshotIO.readSnapshot(syncFile),
                     () -> "Accepted a blank file of " + blank.length() + " characters");
         }
     }
@@ -155,7 +153,7 @@ class SyncSnapshotIOTest {
     void readSnapshot_ofFileHoldingOnlyNull_shouldThrowJsonProcessingException() throws IOException {
         Files.writeString(syncFile, "null\n");
 
-        assertThrows(JsonProcessingException.class, () -> snapshotIO.readSnapshot(syncFile));
+        assertThrows(JsonProcessingException.class, () -> SyncSnapshotIO.readSnapshot(syncFile));
     }
 
     @Test
@@ -165,7 +163,7 @@ class SyncSnapshotIOTest {
         Files.writeString(syncFile, """
                 {"providerId":"GDrive","hash":"%s"}","undo":{"operation":"PULL"}}""".formatted(HASH));
 
-        assertThrows(JsonProcessingException.class, () -> snapshotIO.readSnapshot(syncFile));
+        assertThrows(JsonProcessingException.class, () -> SyncSnapshotIO.readSnapshot(syncFile));
     }
 
     @Test
@@ -174,14 +172,14 @@ class SyncSnapshotIOTest {
                 {"providerId":"GDrive","hash":"%s"}
                 """.formatted(HASH));
 
-        assertEquals(HASH, snapshotIO.readSnapshot(syncFile).orElseThrow().hash());
+        assertEquals(HASH, SyncSnapshotIO.readSnapshot(syncFile).orElseThrow().hash());
     }
 
     @Test
     void readSnapshot_ofFileOverwrittenWithSomethingElse_shouldThrowJsonProcessingException() throws IOException {
         Files.writeString(syncFile, "export PATH=\"$HOME/.local/bin:$PATH\"\n");
 
-        assertThrows(JsonProcessingException.class, () -> snapshotIO.readSnapshot(syncFile));
+        assertThrows(JsonProcessingException.class, () -> SyncSnapshotIO.readSnapshot(syncFile));
     }
 
     @Test
@@ -189,7 +187,7 @@ class SyncSnapshotIOTest {
         Files.writeString(syncFile, """
                 {"hash":"%s"}""".formatted(HASH));
 
-        assertThrows(JsonProcessingException.class, () -> snapshotIO.readSnapshot(syncFile));
+        assertThrows(JsonProcessingException.class, () -> SyncSnapshotIO.readSnapshot(syncFile));
     }
 
     @Test
@@ -198,7 +196,7 @@ class SyncSnapshotIOTest {
                 {"providerId":"GDrive","hash":"%s","undo":{"operation":"PULL","backupHash":"%s"}}"""
                 .formatted(HASH, EMPTY_HASH));
 
-        assertThrows(JsonProcessingException.class, () -> snapshotIO.readSnapshot(syncFile));
+        assertThrows(JsonProcessingException.class, () -> SyncSnapshotIO.readSnapshot(syncFile));
     }
 
     @Test
@@ -206,7 +204,7 @@ class SyncSnapshotIOTest {
         Files.writeString(syncFile, """
                 {"providerId":"GDrive","hash":"%s"}""".formatted(HASH.toUpperCase()));
 
-        assertThrows(JsonProcessingException.class, () -> snapshotIO.readSnapshot(syncFile));
+        assertThrows(JsonProcessingException.class, () -> SyncSnapshotIO.readSnapshot(syncFile));
     }
 
     @Test
@@ -216,7 +214,7 @@ class SyncSnapshotIOTest {
                 {"providerId":"GDrive","hash":"%s","undo":{"operation":"PULL","performedAt":"2026-11-25T08:30:00Z","backupHash":"../.files"}}"""
                 .formatted(HASH));
 
-        assertThrows(JsonProcessingException.class, () -> snapshotIO.readSnapshot(syncFile));
+        assertThrows(JsonProcessingException.class, () -> SyncSnapshotIO.readSnapshot(syncFile));
     }
 
     @Test
@@ -225,25 +223,25 @@ class SyncSnapshotIOTest {
                 {"providerId":"GDrive","hash":"%s","undo":{"operation":"pull","performedAt":"2026-11-25T08:30:00Z","backupHash":"%s"}}"""
                 .formatted(HASH, EMPTY_HASH));
 
-        assertThrows(JsonProcessingException.class, () -> snapshotIO.readSnapshot(syncFile));
+        assertThrows(JsonProcessingException.class, () -> SyncSnapshotIO.readSnapshot(syncFile));
     }
 
     @Test
     void readSnapshot_whenSyncIsAFolder_shouldThrowRatherThanCountAsFirstSync() throws IOException {
         Files.createDirectory(syncFile);
 
-        assertThrows(IOException.class, () -> snapshotIO.readSnapshot(syncFile));
+        assertThrows(IOException.class, () -> SyncSnapshotIO.readSnapshot(syncFile));
     }
 
     @Test
     void saveSnapshot_overPreviousSnapshot_shouldReplaceItAndLeaveNoTempFile() throws IOException {
-        snapshotIO.saveSnapshot(syncFile, new SyncSnapshot("GDrive", EMPTY_HASH, null));
+        SyncSnapshotIO.saveSnapshot(syncFile, new SyncSnapshot("GDrive", EMPTY_HASH, null));
 
         SyncSnapshot newer = new SyncSnapshot("GDrive", HASH, null);
 
-        snapshotIO.saveSnapshot(syncFile, newer);
+        SyncSnapshotIO.saveSnapshot(syncFile, newer);
 
-        assertEquals(Optional.of(newer), snapshotIO.readSnapshot(syncFile));
+        assertEquals(Optional.of(newer), SyncSnapshotIO.readSnapshot(syncFile));
         assertFalse(Files.exists(tempFile()));
     }
 
@@ -251,7 +249,7 @@ class SyncSnapshotIOTest {
     void saveSnapshot_overTempFileLeftByCrash_shouldWriteACleanFile() throws IOException {
         SyncSnapshot snapshot = new SyncSnapshot("GDrive", HASH, null);
 
-        snapshotIO.saveSnapshot(appFolder.resolve("expected"), snapshot);
+        SyncSnapshotIO.saveSnapshot(appFolder.resolve("expected"), snapshot);
 
         String expected = Files.readString(appFolder.resolve("expected"));
 
@@ -259,7 +257,7 @@ class SyncSnapshotIOTest {
         //wouldn't notice, since Jackson stops after the first complete value, so compare the bytes
         Files.writeString(tempFile(), "x".repeat(4096));
 
-        snapshotIO.saveSnapshot(syncFile, snapshot);
+        SyncSnapshotIO.saveSnapshot(syncFile, snapshot);
 
         assertEquals(expected, Files.readString(syncFile));
         assertFalse(Files.exists(tempFile()));
@@ -270,7 +268,7 @@ class SyncSnapshotIOTest {
         //A folder with something in it can't be replaced, so the temp file is written but the move fails
         Files.createDirectories(syncFile.resolve("something"));
 
-        assertThrows(IOException.class, () -> snapshotIO.saveSnapshot(syncFile, new SyncSnapshot("GDrive", HASH, null)));
+        assertThrows(IOException.class, () -> SyncSnapshotIO.saveSnapshot(syncFile, new SyncSnapshot("GDrive", HASH, null)));
 
         assertFalse(Files.exists(tempFile()));
     }
@@ -281,7 +279,7 @@ class SyncSnapshotIOTest {
 
         SyncSnapshot previous = new SyncSnapshot("GDrive", EMPTY_HASH, null);
 
-        snapshotIO.saveSnapshot(syncFile, previous);
+        SyncSnapshotIO.saveSnapshot(syncFile, previous);
 
         Files.setPosixFilePermissions(appFolder, PosixFilePermissions.fromString("r-x------"));
 
@@ -289,19 +287,19 @@ class SyncSnapshotIOTest {
             assumeTrue(!Files.isWritable(appFolder), "Running with permissions that ignore the folder's mode");
 
             assertThrows(IOException.class,
-                    () -> snapshotIO.saveSnapshot(syncFile, new SyncSnapshot("GDrive", HASH, null)));
+                    () -> SyncSnapshotIO.saveSnapshot(syncFile, new SyncSnapshot("GDrive", HASH, null)));
 
         } finally {
             Files.setPosixFilePermissions(appFolder, PosixFilePermissions.fromString("rwx------"));
         }
 
-        assertEquals(Optional.of(previous), snapshotIO.readSnapshot(syncFile));
+        assertEquals(Optional.of(previous), SyncSnapshotIO.readSnapshot(syncFile));
         assertFalse(Files.exists(tempFile()));
     }
 
     @Test
     void saveSnapshot_shouldWriteOneLineOfJson() throws IOException {
-        snapshotIO.saveSnapshot(syncFile, new SyncSnapshot("GDrive", HASH, null));
+        SyncSnapshotIO.saveSnapshot(syncFile, new SyncSnapshot("GDrive", HASH, null));
 
         String written = Files.readString(syncFile);
 

@@ -13,6 +13,7 @@ import java.util.List;
 import net.druidlabs.dotfiles.Worker;
 import net.druidlabs.dotfiles.constants.FilePaths;
 import net.druidlabs.dotfiles.io.IOTasks;
+import net.druidlabs.dotfiles.persistence.SyncSnapshotIO;
 import net.druidlabs.dotfiles.util.ExceptionUtil;
 import net.druidlabs.dotfiles.util.LoggerUtil;
 import net.druidlabs.dotfiles.util.UserNotification;
@@ -293,12 +294,10 @@ public final class PurgeCommand extends CommandAction {
      * Deletes the sync snapshot, a temporary file a crash may have left beside it, and the backups folder. Either may
      * be missing, as before a first sync.
      *
-     * @throws IOException if the snapshot or the backups folder exists but could not be deleted.
+     * @throws IOException if the snapshot, its temporary file or the backups folder exists but could not be deleted.
      */
     private void deleteSyncData() throws IOException {
-        Files.deleteIfExists(FilePaths.SYNC_SNAPSHOT_FILE);
-
-        deleteLeftoverTempFile(FilePaths.SYNC_SNAPSHOT_FILE);
+        SyncSnapshotIO.deleteSnapshot(FilePaths.SYNC_SNAPSHOT_FILE);
 
         boolean _ = IOTasks.deleteFolderIfExists(FilePaths.BACKUPS_DIR);
     }

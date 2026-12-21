@@ -190,7 +190,7 @@ class SyncStatusCheckTest {
     void local_afterAPush_shouldBeUnchanged_withItsUndoRecordThere() throws Exception {
         push(dotfiles());
 
-        assertNotNull(new SyncSnapshotIO().readSnapshot(syncFile).orElseThrow().undo());
+        assertNotNull(SyncSnapshotIO.readSnapshot(syncFile).orElseThrow().undo());
 
         assertEquals(LocalSyncState.UNCHANGED, checkUnchangedOnDisk(dotfiles()).state());
     }
@@ -245,7 +245,7 @@ class SyncStatusCheckTest {
 
     @Test
     void local_withASyncRecordFromAnotherProvider_shouldSaySo_evenWhenTheHashMatches() throws Exception {
-        new SyncSnapshotIO().saveSnapshot(syncFile, new SyncSnapshot("OneDrive", HashHandler.hashDotfiles(dotfiles()),
+        SyncSnapshotIO.saveSnapshot(syncFile, new SyncSnapshot("OneDrive", HashHandler.hashDotfiles(dotfiles()),
                 null));
 
         LocalSyncStatus status = checkUnchangedOnDisk(dotfiles());
@@ -274,7 +274,7 @@ class SyncStatusCheckTest {
 
         String written = Files.readString(syncFile);
 
-        String hash = new SyncSnapshotIO().readSnapshot(syncFile).orElseThrow().hash();
+        String hash = SyncSnapshotIO.readSnapshot(syncFile).orElseThrow().hash();
 
         //Someone shortening the hash by hand, so it no longer passes the record's own check
         Files.writeString(syncFile, written.replace(hash, hash.substring(0, 8)));

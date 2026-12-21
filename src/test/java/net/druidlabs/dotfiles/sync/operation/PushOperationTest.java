@@ -139,7 +139,7 @@ class PushOperationTest {
         SyncSnapshot snapshot = new SyncSnapshot(SyncProvider.GOOGLE_DRIVE.getId(), HashHandler.hashDotfiles(dotfiles),
                 null);
 
-        new SyncSnapshotIO().saveSnapshot(syncFile, snapshot);
+        SyncSnapshotIO.saveSnapshot(syncFile, snapshot);
     }
 
     /**
@@ -273,7 +273,7 @@ class PushOperationTest {
         //Last synced with a provider since switched away from; its hash says nothing about this remote
         remoteHolds(dotfiles());
         SyncSnapshot otherProvider = new SyncSnapshot("Folder", HashHandler.hashDotfiles(dotfiles()), null);
-        new SyncSnapshotIO().saveSnapshot(syncFile, otherProvider);
+        SyncSnapshotIO.saveSnapshot(syncFile, otherProvider);
 
         PreparedPush prepared = push.prepare(Set.of(bashrc(), editedVimrc()));
 
@@ -288,7 +288,7 @@ class PushOperationTest {
         remoteHolds(dotfiles());
         UndoRecord undo = new UndoRecord(SyncOperation.PUSH, Instant.parse("2026-12-01T09:00:00Z"), null,
                 HashHandler.hashDotfiles(Set.of(bashrc())), InMemoryRemoteStore.tagFor("[]"));
-        new SyncSnapshotIO().saveSnapshot(syncFile,
+        SyncSnapshotIO.saveSnapshot(syncFile,
                 new SyncSnapshot(SyncProvider.GOOGLE_DRIVE.getId(), HashHandler.hashDotfiles(dotfiles()), undo));
 
         assertEquals(undo, push.prepare(dotfiles()).getSnapshot().undo());
@@ -478,7 +478,7 @@ class PushOperationTest {
     }
 
     private SyncSnapshot readSync() throws IOException {
-        return new SyncSnapshotIO().readSnapshot(syncFile).orElseThrow();
+        return SyncSnapshotIO.readSnapshot(syncFile).orElseThrow();
     }
 
     /**
@@ -491,7 +491,7 @@ class PushOperationTest {
         UndoRecord undo = new UndoRecord(SyncOperation.PUSH, EARLIER, null, backupHash,
                 InMemoryRemoteStore.tagFor(canonical(pushed)));
 
-        new SyncSnapshotIO().saveSnapshot(syncFile,
+        SyncSnapshotIO.saveSnapshot(syncFile,
                 new SyncSnapshot(SyncProvider.GOOGLE_DRIVE.getId(), hashOf(pushed), undo));
     }
 

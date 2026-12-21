@@ -169,7 +169,7 @@ class PullOperationTest {
      * Writes a {@code .sync} recording that the given dotfiles were last synced with Google Drive, with no undo record.
      */
     private void lastSynced(Set<Dotfile> dotfiles) throws IOException {
-        new SyncSnapshotIO().saveSnapshot(syncFile,
+        SyncSnapshotIO.saveSnapshot(syncFile,
                 new SyncSnapshot(SyncProvider.GOOGLE_DRIVE.getId(), hashOf(dotfiles), null));
     }
 
@@ -182,7 +182,7 @@ class PullOperationTest {
 
         UndoRecord undo = new UndoRecord(SyncOperation.PULL, EARLIER, null, backupHash, null);
 
-        new SyncSnapshotIO().saveSnapshot(syncFile,
+        SyncSnapshotIO.saveSnapshot(syncFile,
                 new SyncSnapshot(SyncProvider.GOOGLE_DRIVE.getId(), hashOf(pulled), undo));
     }
 
@@ -191,7 +191,7 @@ class PullOperationTest {
     }
 
     private SyncSnapshot readSync() throws IOException {
-        return new SyncSnapshotIO().readSnapshot(syncFile).orElseThrow();
+        return SyncSnapshotIO.readSnapshot(syncFile).orElseThrow();
     }
 
     private Set<Dotfile> readBackup(Set<Dotfile> dotfiles) throws IOException {
@@ -336,7 +336,7 @@ class PullOperationTest {
     @Test
     void prepare_withASnapshotFromAnotherProvider_shouldTreatItAsNone() throws Exception {
         remoteHolds(otherMachines());
-        new SyncSnapshotIO().saveSnapshot(syncFile, new SyncSnapshot("Folder", hashOf(dotfiles()), null));
+        SyncSnapshotIO.saveSnapshot(syncFile, new SyncSnapshot("Folder", hashOf(dotfiles()), null));
 
         PreparedPull prepared = pull.prepare(localHolds(dotfiles()));
 

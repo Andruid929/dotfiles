@@ -150,7 +150,7 @@ class UndoOperationTest {
     }
 
     private SyncSnapshot readSync() throws IOException {
-        return new SyncSnapshotIO().readSnapshot(syncFile).orElseThrow();
+        return SyncSnapshotIO.readSnapshot(syncFile).orElseThrow();
     }
 
     /**
@@ -513,7 +513,7 @@ class UndoOperationTest {
         //.sync was written with a provider no longer set
         Set<Dotfile> local = afterPush();
         SyncSnapshot snapshot = readSync();
-        new SyncSnapshotIO().saveSnapshot(syncFile, new SyncSnapshot("Dropbox", snapshot.hash(), snapshot.undo()));
+        SyncSnapshotIO.saveSnapshot(syncFile, new SyncSnapshot("Dropbox", snapshot.hash(), snapshot.undo()));
         int fetchesBefore = store.getFetchCount();
         Everything before = everything();
 

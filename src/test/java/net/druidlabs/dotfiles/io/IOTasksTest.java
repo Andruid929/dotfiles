@@ -13,6 +13,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.AccessDeniedException;
+import java.nio.file.DirectoryNotEmptyException;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.FileSystemException;
 import java.nio.file.FileSystems;
@@ -210,6 +211,40 @@ class IOTasksTest {
 
         assertFalse(Files.exists(appFolder, LinkOption.NOFOLLOW_LINKS));
         assertEquals("[]", Files.readString(repoCopy));
+    }
+
+    @Test
+    void deleteWithTempFile_afterACrashMidSave_shouldDeleteBoth_andLeaveOtherFilesAlone() throws IOException {
+        //A crash between the write and the move leaves a full copy beside the file
+        Path syncFile = Files.writeString(folder.resolve(".sync"), "{\"providerId\":\"GDrive\"}");
+        Path leftover = Files.writeString(IOTasks.tempFileFor(syncFile), "{\"providerId\":\"GDrive\",\"hash\":");
+        Path saveFile = Files.writeString(folder.resolve(".files"), "[]");
+
+        IOTasks.deleteWithTempFile(syncFile);
+
+        assertFalse(Files.exists(syncFile));
+        assertFalse(Files.exists(leftover));
+        assertEquals("[]", Files.readString(saveFile));
+    }
+
+    @Test
+    void deleteWithTempFile_whenTheTempFileCantBeDeleted_shouldKeepTheFile() throws IOException {
+        Path syncFile = Files.writeString(folder.resolve(".sync"), "{}");
+
+        //A folder in the temporary file's place, holding a file, can't be deleted with deleteIfExists
+        Path tempFolder = Files.createDirectory(IOTasks.tempFileFor(syncFile));
+        Files.writeString(tempFolder.resolve("inside"), "x");
+
+        assertThrows(DirectoryNotEmptyException.class, () -> IOTasks.deleteWithTempFile(syncFile));
+
+        assertEquals("{}", Files.readString(syncFile));
+    }
+
+    @Test
+    void deleteWithTempFile_withNeither_shouldDoNothing() throws IOException {
+        IOTasks.deleteWithTempFile(folder.resolve(".sync"));
+
+        assertFalse(Files.exists(folder.resolve(".sync")));
     }
 
     @Test

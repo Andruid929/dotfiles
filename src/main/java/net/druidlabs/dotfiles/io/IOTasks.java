@@ -179,6 +179,19 @@ public final class IOTasks {
     }
 
     /**
+     * Deletes a file saved through {@link #atomicSave(Path, String)} and the temporary file a crash mid-save may have
+     * left beside it ({@link #tempFileFor}), the temporary one first, so a failure partway leaves the file itself as
+     * it was. Either may be missing.
+     *
+     * @param path the file to delete.
+     * @throws IOException if either exists but can't be deleted.
+     */
+    public static void deleteWithTempFile(@NotNull Path path) throws IOException {
+        Files.deleteIfExists(tempFileFor(path));
+        Files.deleteIfExists(path);
+    }
+
+    /**
      * Saves {@code content} as UTF-8 so that a crash or power cut leaves the old file or the new one, never part of
      * each: it's written to {@link #tempFileFor} beside the target, forced to disk, then moved over the target. A
      * symlinked target is saved through to the file it points to, keeping the link, and the target's POSIX permissions

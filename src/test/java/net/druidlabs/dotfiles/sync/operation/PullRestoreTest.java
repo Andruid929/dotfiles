@@ -123,7 +123,7 @@ class PullRestoreTest {
 
         pull.execute(pull.prepare(Set.of(bashrc())));
 
-        String backupHash = new SyncSnapshotIO().readSnapshot(syncFile).orElseThrow().undo().backupHash();
+        String backupHash = SyncSnapshotIO.readSnapshot(syncFile).orElseThrow().undo().backupHash();
 
         Files.writeString(filesPath, brokenContents);
 
@@ -148,7 +148,7 @@ class PullRestoreTest {
     }
 
     private SyncSnapshot readSync() throws IOException {
-        return new SyncSnapshotIO().readSnapshot(syncFile).orElseThrow();
+        return SyncSnapshotIO.readSnapshot(syncFile).orElseThrow();
     }
 
     private static boolean lockFolder(Path folder) throws IOException {
@@ -484,7 +484,7 @@ class PullRestoreTest {
         //This machine last synced through another provider, then switched before the save file broke
         SyncSnapshot pulled = readSync();
 
-        new SyncSnapshotIO().saveSnapshot(syncFile, new SyncSnapshot("OneDrive", pulled.hash(), pulled.undo()));
+        SyncSnapshotIO.saveSnapshot(syncFile, new SyncSnapshot("OneDrive", pulled.hash(), pulled.undo()));
 
         pull.executeRestore(pull.prepareRestore());
 

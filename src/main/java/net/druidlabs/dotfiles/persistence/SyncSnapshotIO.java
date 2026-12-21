@@ -16,16 +16,14 @@ import net.druidlabs.dotfiles.sync.state.SyncSnapshot;
 import net.druidlabs.dotfiles.transformer.JsonHandler;
 
 /**
- * Reads and writes the sync snapshot, {@code .sync} ({@link SyncSnapshot}): the provider, the hash of the dotfiles at
- * the last successful push or pull, and the undo record. It holds no state, so one instance can serve any path; the
- * operations take theirs so tests can use a {@code @TempDir}.
+ * Reads, writes and deletes the sync snapshot, {@code .sync} ({@link SyncSnapshot}): the provider, the hash of the
+ * dotfiles at the last successful push or pull, and the undo record. Every method takes the path, so the operations
+ * can be given theirs and tests can use a {@code @TempDir}.
  */
 public final class SyncSnapshotIO {
 
-    /**
-     * Creates a reader and writer for sync snapshots. It holds nothing, since every method takes the path.
-     */
-    public SyncSnapshotIO() {
+    private SyncSnapshotIO() {
+        //Utility classes cannot be instantiated
     }
 
     /**
@@ -38,7 +36,7 @@ public final class SyncSnapshotIO {
      *                                 only {@code null} ({@link NullDocumentException}).
      * @throws IOException             if the file exists but can't be read, such as a folder in its place.
      */
-    public @NotNull Optional<SyncSnapshot> readSnapshot(@NotNull Path path) throws IOException {
+    public static @NotNull Optional<SyncSnapshot> readSnapshot(@NotNull Path path) throws IOException {
         String jsonString;
 
         try {
@@ -67,9 +65,21 @@ public final class SyncSnapshotIO {
      * @throws IOException if it couldn't be serialised or saved, including when the file is read-only. The file on
      *                     disk is unchanged.
      */
-    public void saveSnapshot(@NotNull Path outputPath, @NotNull SyncSnapshot snapshot) throws IOException {
+    public static void saveSnapshot(@NotNull Path outputPath, @NotNull SyncSnapshot snapshot) throws IOException {
         String jsonString = JsonHandler.getMapper().writeValueAsString(snapshot);
 
         IOTasks.atomicSave(outputPath, jsonString);
+    }
+
+    /**
+     * Deletes the sync snapshot and the temporary file a crash while writing it may have left, the temporary one first
+     * ({@link IOTasks#deleteWithTempFile}), for an undo that returns this machine to having no record of a sync, and
+     * for {@code purge}. Missing files aren't an error.
+     *
+     * @param path the {@code .sync} file.
+     * @throws IOException if either exists but can't be deleted. {@code .sync} is left as it was then.
+     */
+    public static void deleteSnapshot(@NotNull Path path) throws IOException {
+        IOTasks.deleteWithTempFile(path);
     }
 }

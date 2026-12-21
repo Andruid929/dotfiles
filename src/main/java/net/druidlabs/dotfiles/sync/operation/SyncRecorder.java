@@ -8,7 +8,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Optional;
@@ -17,7 +16,6 @@ import java.util.Set;
 import net.druidlabs.dotfiles.Dotfile;
 import net.druidlabs.dotfiles.backup.BackupStore;
 import net.druidlabs.dotfiles.backup.UndoRecord;
-import net.druidlabs.dotfiles.io.IOTasks;
 import net.druidlabs.dotfiles.persistence.SyncSnapshotIO;
 import net.druidlabs.dotfiles.sync.SyncProvider;
 import net.druidlabs.dotfiles.sync.state.SyncSnapshot;
@@ -45,11 +43,6 @@ final class SyncRecorder {
     private final Path snapshotPath;
 
     /**
-     * Reads and writes {@link #snapshotPath}.
-     */
-    private final SyncSnapshotIO snapshotIO;
-
-    /**
      * Where the backups named by undo records are kept.
      */
     private final BackupStore backupStore;
@@ -62,7 +55,6 @@ final class SyncRecorder {
         this.snapshotPath = snapshotPath;
         this.backupStore = backupStore;
 
-        this.snapshotIO = new SyncSnapshotIO();
     }
 
     /**
@@ -131,7 +123,7 @@ final class SyncRecorder {
      *                     {@link JsonProcessingException}.
      */
     @NotNull Optional<SyncSnapshot> read() throws IOException {
-        return snapshotIO.readSnapshot(snapshotPath);
+        return SyncSnapshotIO.readSnapshot(snapshotPath);
     }
 
     /**
@@ -141,19 +133,17 @@ final class SyncRecorder {
      * @throws IOException if it can't be written. The old {@code .sync} is left as it was.
      */
     void save(@NotNull SyncSnapshot snapshot) throws IOException {
-        snapshotIO.saveSnapshot(snapshotPath, snapshot);
+        SyncSnapshotIO.saveSnapshot(snapshotPath, snapshot);
     }
 
     /**
      * Deletes {@code .sync}, along with the temporary file a crash while writing it may have left, for an undo that
-     * returns this machine to having no record of a sync. The temporary file goes first, so a failure leaves
-     * {@code .sync} as it was. Missing files aren't an error.
+     * returns this machine to having no record of a sync ({@link SyncSnapshotIO#deleteSnapshot}).
      *
-     * @throws IOException if either exists but can't be deleted.
+     * @throws IOException if either exists but can't be deleted. {@code .sync} is left as it was then.
      */
     void delete() throws IOException {
-        Files.deleteIfExists(IOTasks.tempFileFor(snapshotPath));
-        Files.deleteIfExists(snapshotPath);
+        SyncSnapshotIO.deleteSnapshot(snapshotPath);
     }
 
     /**

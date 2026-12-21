@@ -122,8 +122,9 @@ public final class BackupStore {
     }
 
     /**
-     * Deletes a backup, along with the temporary file a crash while writing it may have left. A backup that doesn't
-     * exist is not an error, since deleting is only ever cleanup.
+     * Deletes a backup, along with the temporary file a crash while writing it may have left
+     * ({@link IOTasks#deleteWithTempFile}). A backup that doesn't exist is not an error, since deleting is only ever
+     * cleanup.
      *
      * @param hash the hash of the backup to delete.
      * @throws BlankValueException      if the hash is blank.
@@ -131,11 +132,7 @@ public final class BackupStore {
      * @throws IOException              if the backup or its temporary file exists but can't be deleted.
      */
     public void delete(@NotNull String hash) throws IOException {
-        Path backupFile = pathFor(hash);
-        Path tempBackupFile = IOTasks.tempFileFor(backupFile);
-
-        Files.deleteIfExists(backupFile);
-        Files.deleteIfExists(tempBackupFile);
+        IOTasks.deleteWithTempFile(pathFor(hash));
     }
 
     /**

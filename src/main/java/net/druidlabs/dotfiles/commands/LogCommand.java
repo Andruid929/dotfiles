@@ -34,7 +34,7 @@ public final class LogCommand extends CommandAction {
      * {@code -r}: print the end of the log after its location.
      */
     @Option(names = {"-r", "--read"}, description = "Display the location and then read it")
-    boolean readLogs = false;
+    boolean readLogs;
 
     /**
      * {@code -n}: how many lines {@code -r} prints from the end, from 1 to {@link #MAX_READABLE_LINES}.

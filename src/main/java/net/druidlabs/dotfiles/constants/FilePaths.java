@@ -62,6 +62,7 @@ public final class FilePaths {
     public static final Path BACKUPS_DIR = APP_FOLDER_DIR.resolve(BACKUPS_FOLDER_NAME);
 
     private FilePaths() {
+        //Utility classes cannot be instantiated
     }
 
     /**

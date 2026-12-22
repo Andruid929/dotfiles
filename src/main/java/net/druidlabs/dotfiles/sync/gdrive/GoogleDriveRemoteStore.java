@@ -318,7 +318,8 @@ public final class GoogleDriveRemoteStore implements RemoteStore {
     }
 
     @Override
-    public @NotNull CredentialImportResult importCredentials(@NotNull Path source, boolean replace) throws SyncException {
+    public @NotNull CredentialImportResult importCredentials(@NotNull Path source, boolean replace)
+            throws SyncException {
         return CredentialImporter.importFrom(secureFilesPath(), source, replace);
     }
 

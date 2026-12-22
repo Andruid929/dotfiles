@@ -88,7 +88,8 @@ public final class JsonHandler {
      * @return the dotfiles as a compact JSON array, sorted by key.
      * @throws JsonProcessingException if they could not be serialised.
      */
-    public static String canonicalSerialiseToJsonString(@NotNull Collection<Dotfile> dotfiles) throws JsonProcessingException {
+    public static String canonicalSerialiseToJsonString(@NotNull Collection<Dotfile> dotfiles)
+            throws JsonProcessingException {
         List<Dotfile> sortedByKey = dotfiles.stream()
                 .sorted(Comparator.comparing(Dotfile::getKey))
                 .toList();

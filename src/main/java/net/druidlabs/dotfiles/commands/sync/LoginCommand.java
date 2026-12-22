@@ -37,7 +37,8 @@ public final class LoginCommand extends SyncCommand {
     /**
      * {@code -f}: with {@code -c}, replace a different credentials file already in place.
      */
-    @Option(names = {"-f", "--force"}, description = "With --credentials, replace a different credentials file already in place")
+    @Option(names = {"-f", "--force"},
+            description = "With --credentials, replace a different credentials file already in place")
     boolean force;
 
     @Override
@@ -93,7 +94,8 @@ public final class LoginCommand extends SyncCommand {
      */
     private int importCredentials(@NotNull RemoteStore store) {
         if (store.isLoggedIn()) {
-            notifyAndLogFailure("Failed to import credentials, you are logged in. A stored login belongs to the credentials it was made with, so use 'dotfiles logout' first");
+            notifyAndLogFailure("Failed to import credentials, you are logged in. A stored login belongs to the "
+                    + "credentials it was made with, so use 'dotfiles logout' first");
 
             return ExitCode.USAGE;
         }

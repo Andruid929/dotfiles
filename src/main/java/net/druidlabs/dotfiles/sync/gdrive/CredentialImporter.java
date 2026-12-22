@@ -133,13 +133,13 @@ final class CredentialImporter {
         }
 
         if (matches.isEmpty()) {
-            throw new CredentialImportException(interpolate("No {} file found in '{}'. Give the path to the file itself",
-                    DOWNLOAD_PATTERN, source));
+            throw new CredentialImportException(interpolate("No {} file found in '{}'. Give the path to the file "
+                    + "itself", DOWNLOAD_PATTERN, source));
         }
 
         if (matches.size() > 1) {
-            throw new CredentialImportException(interpolate("Found {} {} files in '{}'. Give the path to the one to use",
-                    matches.size(), DOWNLOAD_PATTERN, source));
+            throw new CredentialImportException(interpolate("Found {} {} files in '{}'. Give the path to the one to "
+                    + "use", matches.size(), DOWNLOAD_PATTERN, source));
         }
 
         return matches.getFirst();

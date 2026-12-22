@@ -44,11 +44,11 @@ import picocli.CommandLine.Option;
  * The pull writes the save file itself, so saving is turned off before it runs; otherwise {@link Worker#dismiss()}
  * would write the dotfiles loaded at startup back over the pulled ones.
  * <p>
- * It's the one sync operation that runs on a save file whose contents won't load ({@link Worker#getBrokenSaveFileMessage()},
- * plan §5), since there's then nothing on this machine to compare with: it refuses, showing what the remote holds and
- * naming {@code --force}, and with {@code --force} replaces the broken file with the remote dotfiles, keeping it as
- * {@code .files.broken-<time>}. With no remote dotfiles to restore from it refuses even then, since replacing a broken
- * file with none only loses what's still in it.
+ * It's the one sync operation that runs on a save file whose contents won't load
+ * ({@link Worker#getBrokenSaveFileMessage()}, plan §5), since there's then nothing on this machine to compare with: it
+ * refuses, showing what the remote holds and naming {@code --force}, and with {@code --force} replaces the broken file
+ * with the remote dotfiles, keeping it as {@code .files.broken-<time>}. With no remote dotfiles to restore from it
+ * refuses even then, since replacing a broken file with none only loses what's still in it.
  */
 @Command(name = "pull", description = "Pull dotfiles from the sync provider")
 public final class PullCommand extends SyncOperationCommand {
@@ -256,8 +256,8 @@ public final class PullCommand extends SyncOperationCommand {
         return switch (state) {
             case IN_SYNC, UNRECORDED_MATCH, NO_REMOTE, REMOTE_CHANGED -> null;
             case LOCAL_CHANGED ->
-                    "The dotfiles on this machine changed since the last sync, and pulling would replace " +
-                            "those changes";
+                    "The dotfiles on this machine changed since the last sync, and pulling would replace "
+                            + "those changes";
             case BOTH_CHANGED -> SyncMessages.bothChangedReason(providerName);
             case FIRST_SYNC -> SyncMessages.firstSyncReason(providerName);
         };

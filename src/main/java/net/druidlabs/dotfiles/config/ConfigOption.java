@@ -28,8 +28,8 @@ public enum ConfigOption {
      * Whether config errors are written to the log file. Off by default so every command does not log the same
      * errors again.
      */
-    LOG_CONFIG_ERRORS("LogConfigErrors", "false", "Write config errors to the log file (the config command always shows them)",
-            Validators.BOOLEAN_VALIDATOR);
+    LOG_CONFIG_ERRORS("LogConfigErrors", "false",
+            "Write config errors to the log file (the config command always shows them)", Validators.BOOLEAN_VALIDATOR);
 
     /**
      * The key as written in the config file, in its canonical case.

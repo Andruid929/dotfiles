@@ -237,7 +237,8 @@ public final class IOTasks {
 
         Path tempFile = tempFileFor(path);
 
-        StandardOpenOption[] openOptions = {StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE};
+        StandardOpenOption[] openOptions = {StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING,
+                StandardOpenOption.WRITE};
 
         Set<PosixFilePermission> targetPermissions = posixPermissionsOf(path);
 

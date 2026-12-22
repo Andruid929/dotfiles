@@ -21,6 +21,7 @@ public final class PathUtil {
     private static final String HOME_FOLDER = PathFinder.USER_HOME;
 
     private PathUtil() {
+        //Utility classes cannot be instantiated
     }
 
     /**
@@ -67,7 +68,8 @@ public final class PathUtil {
      * @return the full, normalised path.
      * @throws IllegalArgumentException if {@code baseDir} is not absolute.
      */
-    public static @NotNull Path resolveUserPath(@NotNull String path, @NotNull Path baseDir) throws IllegalArgumentException {
+    public static @NotNull Path resolveUserPath(@NotNull String path, @NotNull Path baseDir)
+            throws IllegalArgumentException {
         if (!baseDir.isAbsolute()) {
             throw new IllegalArgumentException("Base folder must be absolute: " + baseDir);
         }

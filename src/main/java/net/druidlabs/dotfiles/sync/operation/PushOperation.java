@@ -107,7 +107,8 @@ public final class PushOperation {
      * @throws SyncException             if the remote save file can't be fetched, such as when offline or logged out.
      */
     @Contract("_ -> new")
-    public @NotNull PreparedPush prepare(@NotNull Set<Dotfile> localDotfiles) throws JsonProcessingException, SyncException {
+    public @NotNull PreparedPush prepare(@NotNull Set<Dotfile> localDotfiles) throws JsonProcessingException,
+            SyncException {
         //noinspection ConstantValue
         if (localDotfiles == null) {
             throw new IllegalArgumentException("Local dotfiles are required to push");
@@ -128,8 +129,8 @@ public final class PushOperation {
      * Carries out a prepared push, according to its state:
      * <ul>
      *     <li>{@code IN_SYNC}: nothing to do, and nothing is written.</li>
-     *     <li>{@code UNRECORDED_MATCH}: both sides already hold the same dotfiles, so nothing is uploaded. {@code .sync}
-     *     is written with no undo record, then the backup the old {@code .sync} named is deleted.</li>
+     *     <li>{@code UNRECORDED_MATCH}: both sides already hold the same dotfiles, so nothing is uploaded.
+     *     {@code .sync} is written with no undo record, then the backup the old {@code .sync} named is deleted.</li>
      *     <li>Every other state: backs up the remote dotfiles if there's a remote file, uploads the local ones, writes
      *     {@code .sync} with an undo record, then deletes the backup the old {@code .sync} named, unless it's the same
      *     file as the new one.</li>

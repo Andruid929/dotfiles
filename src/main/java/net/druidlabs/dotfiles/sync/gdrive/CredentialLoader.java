@@ -44,8 +44,9 @@ public final class CredentialLoader {
         Path credentialsJsonPath = gDriveFolderPath.resolve(Names.CREDENTIALS_FILENAME);
 
         if (Files.notExists(credentialsJsonPath)) {
-            String message = interpolate("Credentials file '{}' not found. Create a Desktop app OAuth client for the Google Drive API, then add its downloaded file with 'dotfiles login --credentials <path>'{}Setup guide: {}",
-                    credentialsJsonPath, System.lineSeparator(), SETUP_GUIDE_URL);
+            String message = interpolate("Credentials file '{}' not found. Create a Desktop app OAuth client for the "
+                    + "Google Drive API, then add its downloaded file with 'dotfiles login --credentials <path>'"
+                    + "{}Setup guide: {}", credentialsJsonPath, System.lineSeparator(), SETUP_GUIDE_URL);
 
             throw new MissingCredentialsException(message);
         }

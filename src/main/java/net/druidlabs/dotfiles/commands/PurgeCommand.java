@@ -32,19 +32,19 @@ public final class PurgeCommand extends CommandAction {
      * {@code -l}: keep the log file.
      */
     @Option(names = {"-l", "--log"}, description = "Don't delete the log file")
-    boolean excludeLog = false;
+    boolean excludeLog;
 
     /**
      * {@code -s}: keep the save file, with its sync snapshot, backups and broken copies.
      */
     @Option(names = {"-s", "--save"}, description = "Don't delete the save file, or its sync snapshot and backups")
-    boolean excludeSave = false;
+    boolean excludeSave;
 
     /**
      * {@code -a}: delete everything in the app folder, the folder included.
      */
     @Option(names = {"-a", "--all"}, description = "Delete everything in the app folder")
-    boolean purgeAll = false;
+    boolean purgeAll;
 
     @Override
     public Integer call() {
@@ -161,8 +161,8 @@ public final class PurgeCommand extends CommandAction {
         } catch (IOException e) {
             notifyAndLogDeleteFailure(e);
 
-            UserNotification.notifyFailure("The save file was kept, " +
-                    "so the next sync can't mistake it for an empty one");
+            UserNotification.notifyFailure("The save file was kept, so the next sync can't mistake it for an empty "
+                    + "one");
 
             return false;
         }

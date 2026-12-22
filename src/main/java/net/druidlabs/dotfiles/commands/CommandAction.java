@@ -47,7 +47,7 @@ public abstract class CommandAction implements Callable<Integer> {
      * {@code -h} or {@code --help} on every command: picocli prints the command's usage and exits.
      */
     @Option(names = {"-h", "--help"}, description = "Show this help message and exit", usageHelp = true)
-    boolean help = false;
+    boolean help;
 
     /**
      * Trims a path given by the user, expands a leading {@code ~}, resolves a relative path against the current

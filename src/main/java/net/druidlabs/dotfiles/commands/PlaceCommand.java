@@ -34,13 +34,13 @@ public final class PlaceCommand extends CommandAction {
      */
     @Option(names = {"-p", "--path"}, paramLabel = "<path>",
             description = "Place at this file, or in this folder under the saved filename")
-    String pathOverride = null;
+    String pathOverride;
 
     /**
      * {@code -c}: create any missing folders on the way to the file instead of refusing.
      */
     @Option(names = {"-c", "--create-folders"}, description = "Create any missing folders when placing")
-    boolean createMissingDir = false;
+    boolean createMissingDir;
 
     @Override
     public Integer call() {

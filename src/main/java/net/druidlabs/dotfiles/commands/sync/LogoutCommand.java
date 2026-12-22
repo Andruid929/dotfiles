@@ -66,7 +66,8 @@ public final class LogoutCommand extends SyncCommand {
 
             SyncProvider syncProvider = store.getSyncProvider();
 
-            String warning = "Local credential deleted without revoking it. Your login is still active on {}, revoke it at {}";
+            String warning = "Local credential deleted without revoking it. Your login is still active on {}, revoke "
+                    + "it at {}";
 
             notifyAndLog(warning, syncProvider.getName(), syncProvider.getPermissionsUrl());
 

@@ -74,6 +74,7 @@ public final class Worker {
     private static @Nullable String brokenSaveFileMessage;
 
     private Worker() {
+        //Utility classes cannot be instantiated
     }
 
     /**
@@ -124,7 +125,8 @@ public final class Worker {
      * Loads the configs, creates any missing app files and loads the saved dotfiles. If the files can't be created or
      * the save file can't be read, reports it and exits rather than running with an empty set. A save file whose
      * contents are broken (it doesn't parse, or isn't UTF-8) is recorded instead, with saving disabled so nothing can
-     * write over it, for {@code Main} to stop every command that would use the dotfiles ({@link #getBrokenSaveFileMessage()}).
+     * write over it, for {@code Main} to stop every command that would use the dotfiles
+     * ({@link #getBrokenSaveFileMessage()}).
      */
     public static void start() {
         configuration = Configuration.createInstance();

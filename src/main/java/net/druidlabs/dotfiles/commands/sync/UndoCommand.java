@@ -6,6 +6,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.jetbrains.annotations.Unmodifiable;
 
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -28,9 +29,6 @@ import net.druidlabs.dotfiles.sync.operation.UndoResult;
 import net.druidlabs.dotfiles.sync.operation.UndoState;
 import net.druidlabs.dotfiles.sync.state.SyncDifferences;
 import net.druidlabs.dotfiles.util.UserNotification;
-
-import org.jetbrains.annotations.Unmodifiable;
-
 import picocli.CommandLine.Command;
 import picocli.CommandLine.ExitCode;
 

@@ -77,13 +77,13 @@ public class Main implements Callable<Integer> {
      * {@code -V}, {@code -v} or {@code --version}: picocli prints the version from the jar manifest and exits.
      */
     @Option(names = {"-V", "-v", "--version"}, description = "Show Dotfiles app version", versionHelp = true)
-    boolean version = false;
+    boolean version;
 
     /**
      * {@code -h} or {@code --help}: picocli prints the usage and exits.
      */
     @Option(names = {"-h", "--help"}, description = "Show this help message and exit", usageHelp = true)
-    boolean help = false;
+    boolean help;
 
     /**
      * Entry point of the application.

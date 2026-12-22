@@ -5,12 +5,10 @@ import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
 
-import net.druidlabs.dotfiles.commands.CommandAction;
 import net.druidlabs.dotfiles.sync.LogoutResult;
 import net.druidlabs.dotfiles.sync.RemoteStore;
 import net.druidlabs.dotfiles.sync.SyncProvider;
 import net.druidlabs.dotfiles.sync.SyncWorker;
-import net.druidlabs.dotfiles.sync.exceptions.MissingSyncProviderException;
 import net.druidlabs.dotfiles.sync.exceptions.SyncException;
 import net.druidlabs.dotfiles.util.ExceptionUtil;
 import net.druidlabs.dotfiles.util.UserNotification;
@@ -22,12 +20,11 @@ import picocli.CommandLine.Option;
  * Command to log out of the sync provider set in the config, revoking the stored credential with the provider before
  * deleting it locally. If the revoke fails, the local credential is kept. {@code --force} deletes it without revoking,
  * for when the provider can't be reached or the stored credential can't be read, and warns that the login is still
- * active online. Never prompts. Exits with {@code USAGE} when no provider is set, since that is for the user to fix.
- * <p>
- * Hidden from {@code -h} until sync is released, but still usable.
+ * active online. Never prompts. Failures are reported through {@link #reportSyncFailure}, so no provider set exits
+ * {@code USAGE}, since that is for the user to fix.
  */
 @Command(name = "logout", description = "Revoke access to the sync provider")
-public final class LogoutCommand extends CommandAction {
+public final class LogoutCommand extends SyncCommand {
 
     @Option(names = {"-f", "--force"}, description = "Skip revoking the online credential and just clear the local one")
     boolean forceLogout;
@@ -39,10 +36,8 @@ public final class LogoutCommand extends CommandAction {
         try {
             store = SyncWorker.getRemoteStore();
 
-        } catch (MissingSyncProviderException e) {
-            notifyAndLogFailure("Failed to logout. {}", e.getMessage());
-
-            return ExitCode.USAGE;
+        } catch (SyncException e) {
+            return reportSyncFailure("log out", e);
         }
 
         if (forceLogout) {
@@ -81,9 +76,7 @@ public final class LogoutCommand extends CommandAction {
             result = store.logout();
 
         } catch (SyncException e) {
-            notifyAndLogFailureWithException(e.getMessage(), e);
-
-            return ExitCode.SOFTWARE;
+            return reportSyncFailure("log out", e);
         }
 
         String message = getResultMessage(result);

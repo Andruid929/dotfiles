@@ -79,7 +79,7 @@ public final class StatusCommand extends SyncCommand {
                 List<String> unloggedErrors = store.drainUnloggedErrors();
 
                 if (unloggedErrors.isEmpty()) {
-                    UserNotification.notify("You are not logged in, run 'dotfiles login' to login");
+                    UserNotification.notify("You are not logged in. Use 'dotfiles login' to log in");
 
                     break checkForLoggedInIssues;
                 }
@@ -88,7 +88,8 @@ public final class StatusCommand extends SyncCommand {
 
                 notifyAndLogFailure(toLog);
 
-                UserNotification.notifyFailure("Use 'dotfiles logout --force' to delete the stored login, then login again with 'dotfiles login'");
+                UserNotification.notifyFailure("Use 'dotfiles logout --force' to delete the stored login, then log in again with "
+                        + "'dotfiles login'");
 
                 evaluateExitCode(ExitCode.SOFTWARE);
             }

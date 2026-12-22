@@ -30,7 +30,7 @@ final class DriveErrors {
      * What to do once the stored login stops working. {@code login} refuses while a login is stored, and
      * {@code logout} still clears one Google no longer accepts, since revoking a dead token counts as revoked.
      */
-    private static final String LOGIN_AGAIN_HINT = "Run 'dotfiles logout', then 'dotfiles login'";
+    private static final String LOGIN_AGAIN_HINT = "Use 'dotfiles logout', then 'dotfiles login' to log in again";
 
     private DriveErrors() {
         //Utility classes cannot be instantiated

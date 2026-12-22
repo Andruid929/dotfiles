@@ -90,7 +90,7 @@ class DriveErrorsTest {
         SyncException e = DriveErrors.requestFailure(refusal, ACTION);
 
         assertInstanceOf(SyncAuthenticationException.class, e);
-        assertEquals(FAILED + ", your login has expired or been revoked. Run 'dotfiles logout', then 'dotfiles login'",
+        assertEquals(FAILED + ", your login has expired or been revoked. Use 'dotfiles logout', then 'dotfiles login' to log in again",
                 e.getMessage());
         assertSame(refusal, e.getCause());
     }

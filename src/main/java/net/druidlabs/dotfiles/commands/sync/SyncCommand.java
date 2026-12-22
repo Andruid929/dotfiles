@@ -11,9 +11,9 @@ import net.druidlabs.dotfiles.sync.exceptions.SyncException;
 import picocli.CommandLine.ExitCode;
 
 /**
- * Base class for the sync commands, holding how a failed sync is reported and which exit code it gets. {@code undo}
- * extends it directly; {@code push} and {@code pull} extend it through {@link SyncOperationCommand}, which adds the
- * conflict handling they share.
+ * Base class for the sync commands, holding how a failed sync is reported and which exit code it gets. {@code undo},
+ * {@code status}, {@code login} and {@code logout} extend it directly; {@code push} and {@code pull} extend it through
+ * {@link SyncOperationCommand}, which adds the conflict handling they share.
  */
 public abstract class SyncCommand extends CommandAction {
 

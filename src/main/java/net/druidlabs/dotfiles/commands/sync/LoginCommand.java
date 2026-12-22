@@ -5,13 +5,10 @@ import org.jetbrains.annotations.NotNull;
 import java.nio.file.Path;
 import java.util.List;
 
-import net.druidlabs.dotfiles.commands.CommandAction;
 import net.druidlabs.dotfiles.sync.CredentialImportResult;
 import net.druidlabs.dotfiles.sync.RemoteStore;
 import net.druidlabs.dotfiles.sync.SyncWorker;
 import net.druidlabs.dotfiles.sync.exceptions.CredentialImportException;
-import net.druidlabs.dotfiles.sync.exceptions.MissingCredentialsException;
-import net.druidlabs.dotfiles.sync.exceptions.MissingSyncProviderException;
 import net.druidlabs.dotfiles.sync.exceptions.SyncException;
 import net.druidlabs.dotfiles.util.UserNotification;
 import picocli.CommandLine.Command;
@@ -23,15 +20,14 @@ import picocli.CommandLine.Option;
  * Does nothing if a credential is already stored. With {@code --credentials}, it first copies the client credentials
  * file the user downloaded into place, refusing while a login is stored, and refusing to replace a different file
  * unless {@code --force} is passed. Exits with {@code USAGE} for anything the user has to fix, such as no provider
- * set, missing client credentials or a file that can't be imported.
- * <p>
- * Hidden from {@code -h} until sync is released, but still usable.
+ * set, missing client credentials or a file that can't be imported. A failed login is reported through
+ * {@link #reportSyncFailure}, as the other sync commands' failures are.
  */
 @Command(name = "login", description = "Authorise this app to the set sync provider")
-public final class LoginCommand extends CommandAction {
+public final class LoginCommand extends SyncCommand {
 
     @Option(names = {"-c", "--credentials"}, paramLabel = "<path>",
-            description = "Copy the client credentials file downloaded from the provider into place, then login")
+            description = "Copy the client credentials file downloaded from the provider into place, then log in")
     String credentialsPath;
 
     @Option(names = {"-f", "--force"}, description = "With --credentials, replace a different credentials file already in place")
@@ -40,7 +36,7 @@ public final class LoginCommand extends CommandAction {
     @Override
     public Integer call() {
         if (replaceCredentials && credentialsPath == null) {
-            UserNotification.notifyFailure("Failed to login. --force only applies with --credentials, to replace a credentials file already in place");
+            UserNotification.notifyFailure("Failed to log in. --force only applies with --credentials, to replace a credentials file already in place");
 
             return ExitCode.USAGE;
         }
@@ -50,10 +46,8 @@ public final class LoginCommand extends CommandAction {
         try {
             store = SyncWorker.getRemoteStore();
 
-        } catch (MissingSyncProviderException e) {
-            notifyAndLogFailure("Failed to login. {}", e.getMessage());
-
-            return ExitCode.USAGE;
+        } catch (SyncException e) {
+            return reportSyncFailure("log in", e);
         }
 
         if (credentialsPath != null) {
@@ -74,17 +68,7 @@ public final class LoginCommand extends CommandAction {
             store.login();
 
         } catch (SyncException e) {
-
-            if (e instanceof MissingCredentialsException) {
-                notifyAndLogFailure("Failed to login. {}", e.getMessage());
-
-                return ExitCode.USAGE;
-
-            } else {
-                notifyAndLogFailureWithException(e.getMessage(), e);
-
-                return ExitCode.SOFTWARE;
-            }
+            return reportSyncFailure("log in", e);
         }
 
         notifyAndLog("Successfully logged in to {}", store.getSyncProvider().getName());

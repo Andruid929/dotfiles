@@ -217,7 +217,7 @@ public final class GoogleDriveRemoteStore implements RemoteStore {
     @NotNull
     private AuthorizationCodeInstalledApp.Browser detachedBrowser() {
         return url -> {
-            UserNotification.notify("Attempting to open browser to login");
+            UserNotification.notify("Attempting to open browser to log in");
             UserNotification.notify("If the browser does not automatically open, visit {}",
                     url);
 
@@ -241,7 +241,7 @@ public final class GoogleDriveRemoteStore implements RemoteStore {
 
     @Contract(" -> new")
     private @NotNull SyncAuthenticationException notLoggedInException() {
-        return new SyncAuthenticationException("You are not logged in. Run 'dotfiles login' to login");
+        return new SyncAuthenticationException("You are not logged in. Use 'dotfiles login' to log in");
     }
 
     /**
@@ -275,7 +275,7 @@ public final class GoogleDriveRemoteStore implements RemoteStore {
         } catch (IOException e) {
             String errorMessage = ExceptionUtil.withReason(e, "The stored login could not be read");
 
-            String message = interpolate("{}. Run 'dotfiles logout --force'", errorMessage);
+            String message = interpolate("{}. Use 'dotfiles logout --force' to delete it, then log in again", errorMessage);
 
             throw new SyncException(message, e);
         }
@@ -371,8 +371,8 @@ public final class GoogleDriveRemoteStore implements RemoteStore {
 
         } catch (IOException e) {
             String message = ExceptionUtil.withReason(e,
-                    "Failed to login, the stored login could not be read",
-                    ". Use 'dotfiles logout --force' to delete it, then login again");
+                    "Failed to log in, the stored login could not be read",
+                    ". Use 'dotfiles logout --force' to delete it, then log in again");
 
             throw new SyncException(message, e);
         }

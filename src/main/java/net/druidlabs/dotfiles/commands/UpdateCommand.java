@@ -22,13 +22,13 @@ import picocli.CommandLine.Parameters;
 @Command(name = "update", description = "Update a saved file")
 public final class UpdateCommand extends CommandAction {
 
-    @Parameters(index = "0", description = "The key to update")
+    @Parameters(index = "0", paramLabel = "<key>", description = "The key to update")
     String targetKey;
 
-    @Option(names = {"-k", "--key"}, description = "The new key")
+    @Option(names = {"-k", "--key"}, paramLabel = "<new-key>", description = "The new key")
     String newKey = null;
 
-    @Option(names = {"-p", "--path"}, description = "The new file path")
+    @Option(names = {"-p", "--path"}, paramLabel = "<new-path>", description = "The new file path")
     String pathString = null;
 
     @Option(names = {"-d", "--no-read"}, description = "Only change the key or path, without re-reading the file")

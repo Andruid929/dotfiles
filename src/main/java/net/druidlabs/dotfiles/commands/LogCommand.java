@@ -27,8 +27,9 @@ public final class LogCommand extends CommandAction {
     @Option(names = {"-r", "--read"}, description = "Display the location and then read it")
     boolean readLogs = false;
 
-    @Option(names = {"-n", "--lines"}, description = "How many lines to read from the end of the log, with -r: 1 to "
-            + MAX_READABLE_LINES + ", default " + MAX_READABLE_LINES)
+    @Option(names = {"-n", "--lines"}, paramLabel = "<lines>",
+            description = "How many lines to read from the end of the log, with -r: 1 to " + MAX_READABLE_LINES
+                    + ", default " + MAX_READABLE_LINES)
     int numberOfLines = MAX_READABLE_LINES;
 
     @Override

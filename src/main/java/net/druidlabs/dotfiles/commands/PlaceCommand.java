@@ -22,10 +22,11 @@ import picocli.CommandLine.Parameters;
 @Command(name = "place", description = "Place the file at the location saved")
 public final class PlaceCommand extends CommandAction {
 
-    @Parameters(index = "0", description = "The key of the file to place")
+    @Parameters(index = "0", paramLabel = "<key>", description = "The key of the file to place")
     String targetKey;
 
-    @Option(names = {"-p", "--path"}, description = "Place at this file, or in this folder under the saved filename")
+    @Option(names = {"-p", "--path"}, paramLabel = "<path>",
+            description = "Place at this file, or in this folder under the saved filename")
     String pathOverride = null;
 
     @Option(names = {"-c", "--create-folders"}, description = "Create any missing folders when placing")

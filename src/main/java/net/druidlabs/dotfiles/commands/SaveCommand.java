@@ -18,10 +18,11 @@ import picocli.CommandLine.Option;
 @Command(name = "save", description = "Save new config")
 public final class SaveCommand extends CommandAction {
 
-    @Option(names = {"-k", "--key"}, description = "The key for this file, made from its filename if left out")
+    @Option(names = {"-k", "--key"}, paramLabel = "<key>",
+            description = "The key for this file, made from its filename if left out")
     String key;
 
-    @Option(names = {"-f", "--file"}, required = true, description = "Where the file is located")
+    @Option(names = {"-f", "--file"}, paramLabel = "<file>", required = true, description = "Where the file is located")
     String filePath;
 
     @Override

@@ -14,7 +14,7 @@ import picocli.CommandLine.Parameters;
 @Command(name = "remove", description = "Remove a saved file")
 public final class RemoveCommand extends CommandAction {
 
-    @Parameters(index = "0", defaultValue = "", description = "The key of the dotfile to remove")
+    @Parameters(index = "0", description = "The key of the dotfile to remove")
     String key;
 
     @Override

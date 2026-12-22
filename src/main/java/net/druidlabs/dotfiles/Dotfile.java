@@ -256,9 +256,15 @@ public final class Dotfile {
         return Objects.hash(key);
     }
 
+    /**
+     * Describes the dotfile without its contents, which can be a secret (a saved {@code .netrc}), so a log line that
+     * prints a dotfile never puts them in {@code events.log}. Only their length is shown.
+     *
+     * @return the key, where the file belongs and how long its contents are.
+     */
     @Override
     public String toString() {
-        return interpolate("Dotfile{key=\"{}\", filepath=\"{}/{}\", content=\"{}\"}", key, shortFilePath, filename,
-                fileContents);
+        return interpolate("Dotfile{key=\"{}\", filepath=\"{}/{}\", content={} characters}", key, shortFilePath,
+                filename, fileContents.length());
     }
 }

@@ -13,10 +13,26 @@ public enum SyncProvider {
      */
     GOOGLE_DRIVE("GDrive", "Google Drive", "https://myaccount.google.com/permissions");
 
+    /**
+     * The ID written in {@code .config} and {@code .sync} and used for the provider's credentials folder.
+     */
     private final String id;
+
+    /**
+     * The display name used in messages.
+     */
     private final String name;
+
+    /**
+     * See {@link #getPermissionsUrl()}.
+     */
     private final String permissionsUrl;
 
+    /**
+     * @param id             the ID written in {@code .config} and {@code .sync}, which must never change once released.
+     * @param name           the display name used in messages.
+     * @param permissionsUrl the page where the user can revoke the app's access by hand.
+     */
     SyncProvider(@NotNull String id, @NotNull String name, @NotNull String permissionsUrl) {
         this.id = id;
         this.name = name;
@@ -65,6 +81,10 @@ public enum SyncProvider {
         return permissionsUrl;
     }
 
+    /**
+     * @return the provider's ID, as {@code .config} holds it, so a provider in a message or a config listing reads as
+     * the value to type.
+     */
     @Override
     public String toString() {
         return id;

@@ -38,6 +38,9 @@ import picocli.CommandLine.Option;
 @Command(name = "push", description = "Push locally saved dotfiles to the sync provider")
 public final class PushCommand extends SyncOperationCommand {
 
+    /**
+     * {@code -f}: push even when it's a conflict, replacing the remote dotfiles.
+     */
     @Option(names = {"-f", "--force"}, description = "Ignore conflicts and replace remote dotfiles with local ones")
     boolean force;
 

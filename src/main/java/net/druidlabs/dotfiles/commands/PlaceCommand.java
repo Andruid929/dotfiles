@@ -22,13 +22,23 @@ import picocli.CommandLine.Parameters;
 @Command(name = "place", description = "Place the file at the location saved")
 public final class PlaceCommand extends CommandAction {
 
+    /**
+     * The key of the dotfile to place, as typed; {@link #findDotfile} sanitises it.
+     */
     @Parameters(index = "0", paramLabel = "<key>", description = "The key of the file to place")
     String targetKey;
 
+    /**
+     * {@code -p}: where to place it instead of where it belongs, like {@code cp}'s destination: an existing folder gets
+     * the saved filename inside it, anything else is the file's own path. {@code null} when not given.
+     */
     @Option(names = {"-p", "--path"}, paramLabel = "<path>",
             description = "Place at this file, or in this folder under the saved filename")
     String pathOverride = null;
 
+    /**
+     * {@code -c}: create any missing folders on the way to the file instead of refusing.
+     */
     @Option(names = {"-c", "--create-folders"}, description = "Create any missing folders when placing")
     boolean createMissingDir = false;
 

@@ -46,9 +46,15 @@ import picocli.CommandLine.Option;
 @Command(name = "status", description = "Check the sync setup, and how this machine's dotfiles stand")
 public final class StatusCommand extends SyncCommand {
 
+    /**
+     * {@code --fetch}: also fetch the provider's copy once and compare it with this machine's.
+     */
     @Option(names = "--fetch", description = "Also compare with the sync provider's copy, fetching it once")
     boolean fetch;
 
+    /**
+     * The exit code of the most severe problem the checks found so far, through {@link #evaluateExitCode}.
+     */
     private int worstCheckCode = ExitCode.OK;
 
     @Override
@@ -308,6 +314,10 @@ public final class StatusCommand extends SyncCommand {
         return interpolate("Nothing to sync, there are no dotfiles on this machine or on {}", providerName);
     }
 
+    /**
+     * @param errors why the stored login couldn't be read, from {@code drainUnloggedErrors()}.
+     * @return a "Failed to verify login status" line with each error on its own line after it.
+     */
     private @NotNull String buildErrorsString(@NotNull List<String> errors) {
         String lineSeparator = System.lineSeparator();
 
@@ -316,6 +326,12 @@ public final class StatusCommand extends SyncCommand {
         return interpolate("{}{}{}", "Failed to verify login status", lineSeparator, errorsString);
     }
 
+    /**
+     * Keeps the more severe of {@link #worstCheckCode} and a check's exit code. Severity isn't numeric order, since
+     * {@code SOFTWARE} is 1 and {@code USAGE} is 2: {@code SOFTWARE} beats {@code USAGE}, which beats {@code OK}.
+     *
+     * @param newExitCode the exit code a check would give on its own.
+     */
     private void evaluateExitCode(int newExitCode) {
         if (worstCheckCode == ExitCode.SOFTWARE) {
             return;

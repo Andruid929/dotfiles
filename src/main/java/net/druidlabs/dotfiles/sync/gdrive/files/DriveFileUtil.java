@@ -51,6 +51,9 @@ public final class DriveFileUtil {
      */
     public static final int MAX_SAVE_FILE_BYTES;
 
+    /**
+     * The digest Drive's {@code md5Checksum} is, so {@link #md5Hex} can be compared with it.
+     */
     private static final String MD5_ALGORITHM = "MD5";
 
     static {

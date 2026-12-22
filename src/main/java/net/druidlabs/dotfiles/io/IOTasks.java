@@ -85,8 +85,12 @@ public final class IOTasks {
 
     /**
      * Creates an empty file unless it already exists. The folder must already exist.
+     *
+     * @param path the file to create.
+     * @throws IOException if it couldn't be created, including {@link java.nio.file.FileAlreadyExistsException} for a
+     *                     link to nothing in its place.
      */
-    private static void createFileIfNotExists(Path path) throws IOException {
+    private static void createFileIfNotExists(@NotNull Path path) throws IOException {
         if (Files.notExists(path)) {
 
             Files.createFile(path);

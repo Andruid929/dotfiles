@@ -33,6 +33,9 @@ import net.druidlabs.dotfiles.sync.gdrive.files.DriveFileUtil;
  */
 final class DriveSaveFileClient {
 
+    /**
+     * The authorised client every request is sent with.
+     */
     private final Drive driveService;
 
     /**

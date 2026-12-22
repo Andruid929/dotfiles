@@ -53,6 +53,9 @@ import picocli.CommandLine.Option;
 @Command(name = "pull", description = "Pull dotfiles from the sync provider")
 public final class PullCommand extends SyncOperationCommand {
 
+    /**
+     * {@code -f}: pull even when it's a conflict, replacing this machine's dotfiles, or replace a broken save file.
+     */
     @Option(names = {"-f", "--force"}, description = "Ignore conflicts and replace local dotfiles with remote ones")
     boolean force;
 
@@ -244,6 +247,10 @@ public final class PullCommand extends SyncOperationCommand {
                 : interpolate("Nothing to pull, the save file on {} holds no dotfiles", providerName);
     }
 
+    /**
+     * A pull loses something only when this machine has changes the remote doesn't have, or there's no record to tell.
+     * {@code REMOTE_CHANGED} is the case pull exists for.
+     */
     @Override
     protected @Nullable String conflictReason(@NotNull SyncState state, @NotNull String providerName) {
         return switch (state) {

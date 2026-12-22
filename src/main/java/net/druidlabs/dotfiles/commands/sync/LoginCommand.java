@@ -26,10 +26,17 @@ import picocli.CommandLine.Option;
 @Command(name = "login", description = "Authorise this app to the set sync provider")
 public final class LoginCommand extends SyncCommand {
 
+    /**
+     * {@code -c}: the client credentials file to copy into place before logging in, or a folder holding one, as typed.
+     * {@code null} when not given.
+     */
     @Option(names = {"-c", "--credentials"}, paramLabel = "<path>",
             description = "Copy the client credentials file downloaded from the provider into place, then log in")
     String credentialsPath;
 
+    /**
+     * {@code -f}: with {@code -c}, replace a different credentials file already in place.
+     */
     @Option(names = {"-f", "--force"}, description = "With --credentials, replace a different credentials file already in place")
     boolean replaceCredentials;
 

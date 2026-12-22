@@ -28,12 +28,21 @@ import picocli.CommandLine.Option;
 @Command(name = "purge", description = "Delete this program's save and log files or exclude either")
 public final class PurgeCommand extends CommandAction {
 
+    /**
+     * {@code -l}: keep the log file.
+     */
     @Option(names = {"-l", "--log"}, description = "Don't delete the log file")
     boolean excludeLog = false;
 
+    /**
+     * {@code -s}: keep the save file, with its sync snapshot, backups and broken copies.
+     */
     @Option(names = {"-s", "--save"}, description = "Don't delete the save file, or its sync snapshot and backups")
     boolean excludeSave = false;
 
+    /**
+     * {@code -a}: delete everything in the app folder, the folder included.
+     */
     @Option(names = {"-a", "--all"}, description = "Delete everything in the app folder")
     boolean purgeAll = false;
 

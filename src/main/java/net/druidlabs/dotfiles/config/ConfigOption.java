@@ -30,8 +30,19 @@ public enum ConfigOption {
     LOG_CONFIG_ERRORS("LogConfigErrors", "false", "Write config errors to the log file (the config command always shows them)",
             Validators.BOOLEAN_VALIDATOR);
 
+    /**
+     * The key as written in the config file, in its canonical case.
+     */
     private final String configKey;
+
+    /**
+     * The value used when the config is not set.
+     */
     private final String defaultValue;
+
+    /**
+     * What the option does, shown by the {@code config} command.
+     */
     private final String description;
 
     /**

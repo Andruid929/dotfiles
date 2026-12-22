@@ -19,14 +19,26 @@ import picocli.CommandLine.Spec;
 @Command(name = "log", description = "Locate the log file")
 public final class LogCommand extends CommandAction {
 
+    /**
+     * The most lines {@code -r} prints, and how many it prints without {@code -n}.
+     */
     private static final int MAX_READABLE_LINES = 200;
 
+    /**
+     * Injected by picocli, to tell whether {@code -n} was given at all.
+     */
     @Spec
     CommandSpec spec;
 
+    /**
+     * {@code -r}: print the end of the log after its location.
+     */
     @Option(names = {"-r", "--read"}, description = "Display the location and then read it")
     boolean readLogs = false;
 
+    /**
+     * {@code -n}: how many lines {@code -r} prints from the end, from 1 to {@link #MAX_READABLE_LINES}.
+     */
     @Option(names = {"-n", "--lines"}, paramLabel = "<lines>",
             description = "How many lines to read from the end of the log, with -r: 1 to " + MAX_READABLE_LINES
                     + ", default " + MAX_READABLE_LINES)

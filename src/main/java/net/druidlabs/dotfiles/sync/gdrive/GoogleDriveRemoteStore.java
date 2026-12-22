@@ -150,6 +150,7 @@ public final class GoogleDriveRemoteStore implements RemoteStore {
      * Asks Google to revoke {@code token}. A 200 response, or a 400 with {@code invalid_token} for a token that is
      * already invalid, counts as revoked.
      *
+     * @param token the refresh token, or the access token when the credential holds no refresh token.
      * @throws SyncException if Google answered with anything else.
      * @throws IOException   if the request failed, for example while offline.
      */
@@ -239,6 +240,9 @@ public final class GoogleDriveRemoteStore implements RemoteStore {
         };
     }
 
+    /**
+     * @return the failure for a request made with no usable login stored, which tells the user to log in.
+     */
     @Contract(" -> new")
     private @NotNull SyncAuthenticationException notLoggedInException() {
         return new SyncAuthenticationException("You are not logged in. Use 'dotfiles login' to log in");
@@ -252,6 +256,14 @@ public final class GoogleDriveRemoteStore implements RemoteStore {
         return new DriveSaveFileClient(getDriveService());
     }
 
+    /**
+     * Builds a Drive client authorised with the stored login, building {@link #authFlow} first if this is its first
+     * use. It never starts a login: with none stored it fails instead.
+     *
+     * @return the authorised client.
+     * @throws SyncAuthenticationException if no usable login is stored.
+     * @throws SyncException               if the stored login couldn't be read, or the client couldn't be built.
+     */
     private @NotNull Drive getDriveService() throws SyncException {
         Credential credential;
 

@@ -30,7 +30,10 @@ import picocli.CommandLine.Option;
  */
 public abstract class CommandAction implements Callable<Integer> {
 
-    // Shared and never closed, since closing it would also close System.in for any later prompt
+    /**
+     * Reads the answers to {@link #confirm} prompts. Shared and never closed, since closing it would also close
+     * {@code System.in} for any later prompt.
+     */
     private static final Scanner INPUT = new Scanner(System.in);
 
     /**
@@ -39,6 +42,9 @@ public abstract class CommandAction implements Callable<Integer> {
      */
     protected final Logger LOGGER = LoggerFactory.getLogger(this.getClass());
 
+    /**
+     * {@code -h} or {@code --help} on every command: picocli prints the command's usage and exits.
+     */
     @Option(names = {"-h", "--help"}, description = "Show this help message and exit", usageHelp = true)
     boolean help = false;
 

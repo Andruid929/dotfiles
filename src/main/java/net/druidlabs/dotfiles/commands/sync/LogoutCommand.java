@@ -26,6 +26,9 @@ import picocli.CommandLine.Option;
 @Command(name = "logout", description = "Revoke access to the sync provider")
 public final class LogoutCommand extends SyncCommand {
 
+    /**
+     * {@code -f}: delete the local credential without revoking it with the provider.
+     */
     @Option(names = {"-f", "--force"}, description = "Skip revoking the online credential and just clear the local one")
     boolean forceLogout;
 
@@ -91,6 +94,10 @@ public final class LogoutCommand extends SyncCommand {
         return ExitCode.OK;
     }
 
+    /**
+     * @param result what {@code logout()} did.
+     * @return the message for it.
+     */
     @Contract(pure = true)
     private @NotNull String getResultMessage(@NotNull LogoutResult result) {
         return switch (result) {

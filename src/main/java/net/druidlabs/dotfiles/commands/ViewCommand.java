@@ -18,6 +18,9 @@ import picocli.CommandLine.Parameters;
 @Command(name = "view", description = "View details about a saved file")
 public final class ViewCommand extends CommandAction {
 
+    /**
+     * The key of the dotfile to show, as typed; {@link #findDotfile} sanitises it.
+     */
     @Parameters(index = "0", description = "The key for the file to view")
     String key;
 

@@ -24,6 +24,9 @@ public final class DotfilesFingerprint {
      */
     private final @Nullable String hash;
 
+    /**
+     * @param hash the hash of the dotfiles, or {@code null} if they couldn't be hashed.
+     */
     private DotfilesFingerprint(@Nullable String hash) {
         this.hash = hash;
     }
@@ -48,6 +51,10 @@ public final class DotfilesFingerprint {
         return hash != null && hash.equals(hashOf(dotfiles));
     }
 
+    /**
+     * @param dotfiles the dotfiles to hash.
+     * @return their {@link HashHandler} hash, or {@code null} if they couldn't be serialised.
+     */
     private static @Nullable String hashOf(@NotNull Set<Dotfile> dotfiles) {
         try {
             return HashHandler.hashDotfiles(dotfiles);

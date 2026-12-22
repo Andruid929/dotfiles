@@ -21,8 +21,15 @@ import net.druidlabs.dotfiles.exceptions.BlankValueException;
  */
 public final class HashHandler {
 
+    /**
+     * The digest every hash is taken with. Changing it changes every hash, so stored snapshots and backups would no
+     * longer match.
+     */
     private static final String HASH_ALGORITHM = "SHA-256";
 
+    /**
+     * What a hash from this class looks like: 64 lower-case hex characters, which {@code requireHash} checks.
+     */
     private static final Pattern HASH_PATTERN = Pattern.compile("[0-9a-f]{64}");
 
     private HashHandler() {

@@ -41,6 +41,12 @@ public final class JsonPersistence implements Persistence {
         this.saveFile = saveFile;
     }
 
+    /**
+     * {@inheritDoc}
+     * <p>
+     * A blank file or one holding only {@code []}, such as a first run's or a hand-typed empty one, loads as no
+     * dotfiles.
+     */
     @Override
     public @NotNull Set<Dotfile> load() throws IOException {
         String jsonString = Files.readString(saveFile);

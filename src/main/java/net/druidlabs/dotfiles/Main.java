@@ -73,9 +73,15 @@ public class Main implements Callable<Integer> {
         System.setProperty("CONSOLE_LOG_PATTERN", CONSOLE_LOG_PATTERN);
     }
 
+    /**
+     * {@code -V}, {@code -v} or {@code --version}: picocli prints the version from the jar manifest and exits.
+     */
     @Option(names = {"-V", "-v", "--version"}, description = "Show Dotfiles app version", versionHelp = true)
     boolean version = false;
 
+    /**
+     * {@code -h} or {@code --help}: picocli prints the usage and exits.
+     */
     @Option(names = {"-h", "--help"}, description = "Show this help message and exit", usageHelp = true)
     boolean help = false;
 

@@ -28,12 +28,28 @@ import net.druidlabs.dotfiles.Dotfile;
  */
 public final class SyncDifferences {
 
+    /**
+     * The keys only on this machine, sorted.
+     */
     private final @Unmodifiable List<String> onlyLocal;
 
+    /**
+     * The keys only on the remote, sorted.
+     */
     private final @Unmodifiable List<String> onlyRemote;
 
+    /**
+     * The keys on both sides whose contents, folder or filename differ, sorted.
+     */
     private final @Unmodifiable List<String> changed;
 
+    /**
+     * Private, so every instance comes from {@link #of(Set, Set)}.
+     *
+     * @param onlyLocal  the keys only on this machine, sorted and unmodifiable.
+     * @param onlyRemote the keys only on the remote, sorted and unmodifiable.
+     * @param changed    the keys that differ between the two, sorted and unmodifiable.
+     */
     private SyncDifferences(@NotNull @Unmodifiable List<String> onlyLocal,
                             @NotNull @Unmodifiable List<String> onlyRemote,
                             @NotNull @Unmodifiable List<String> changed) {

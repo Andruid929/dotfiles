@@ -18,10 +18,17 @@ import picocli.CommandLine.Option;
 @Command(name = "save", description = "Save new config")
 public final class SaveCommand extends CommandAction {
 
+    /**
+     * {@code -k}: the key to save it under, as typed. {@code null} when not given, and the filename is made into the
+     * key.
+     */
     @Option(names = {"-k", "--key"}, paramLabel = "<key>",
             description = "The key for this file, made from its filename if left out")
     String key;
 
+    /**
+     * {@code -f}: the file to read, as typed; {@link #sanitise} turns it into a path.
+     */
     @Option(names = {"-f", "--file"}, paramLabel = "<file>", required = true, description = "Where the file is located")
     String filePath;
 
@@ -91,6 +98,10 @@ public final class SaveCommand extends CommandAction {
         return ExitCode.OK;
     }
 
+    /**
+     * @param key a key in its saved form.
+     * @return whether a dotfile is already saved under it.
+     */
     private boolean isExistingKey(String key) {
         return Worker.getDotfile(key) != null;
     }

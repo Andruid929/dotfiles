@@ -27,14 +27,23 @@ public final class Dotfile {
      */
     private static final String KEY_REQUIRED = "Key is required";
 
+    /**
+     * See {@link #KEY_REQUIRED}.
+     */
     private static final String FILE_CONTENTS_REQUIRED = "File contents are required";
 
+    /**
+     * See {@link #KEY_REQUIRED}.
+     */
     private static final String FILE_PATH_REQUIRED = "File path is required";
 
+    /**
+     * See {@link #KEY_REQUIRED}.
+     */
     private static final String FILENAME_REQUIRED = "Filename is required";
 
     /**
-     * Always lower-case, and the only field used for equality.
+     * Always in its saved form ({@code KeyUtil.normalise}), and the only field used for equality.
      */
     @NotNull
     private String key;

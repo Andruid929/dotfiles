@@ -37,6 +37,9 @@ record SyncComparison(@NotNull SyncState syncState, @NotNull SyncDifferences dif
                       @Nullable @Unmodifiable Set<Dotfile> remoteDotfiles, @Nullable String remoteHash,
                       @Nullable SyncSnapshot snapshot, @NotNull @Unmodifiable List<String> warnings) {
 
+    /**
+     * Copies the remote dotfiles and the warnings, so neither can change once compared.
+     */
     SyncComparison {
         remoteDotfiles = (remoteDotfiles == null) ? null : Set.copyOf(remoteDotfiles);
         warnings = List.copyOf(warnings);

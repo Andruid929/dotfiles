@@ -22,15 +22,28 @@ import picocli.CommandLine.Parameters;
 @Command(name = "update", description = "Update a saved file")
 public final class UpdateCommand extends CommandAction {
 
+    /**
+     * The key of the dotfile to update, as typed; {@link #findDotfile} sanitises it.
+     */
     @Parameters(index = "0", paramLabel = "<key>", description = "The key to update")
     String targetKey;
 
+    /**
+     * {@code -k}: the key to rename it to, as typed. {@code null} when not given.
+     */
     @Option(names = {"-k", "--key"}, paramLabel = "<new-key>", description = "The new key")
     String newKey = null;
 
+    /**
+     * {@code -p}: the path of the file it now belongs at, which is read unless {@code -d} is given. {@code null} when
+     * not given.
+     */
     @Option(names = {"-p", "--path"}, paramLabel = "<new-path>", description = "The new file path")
     String pathString = null;
 
+    /**
+     * {@code -d}: change only the key or the path, without re-reading the file.
+     */
     @Option(names = {"-d", "--no-read"}, description = "Only change the key or path, without re-reading the file")
     boolean doNotRead = false;
 

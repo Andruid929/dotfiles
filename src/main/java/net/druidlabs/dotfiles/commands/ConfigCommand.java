@@ -28,6 +28,9 @@ import picocli.CommandLine.Option;
 @Command(name = "config", description = "Set and view configs")
 public final class ConfigCommand extends CommandAction {
 
+    /**
+     * {@code --reset} or {@code --set}, or {@code null} when neither is given and the configs are only listed.
+     */
     @ArgGroup(exclusive = true)
     Action action;
 
@@ -238,10 +241,16 @@ public final class ConfigCommand extends CommandAction {
      */
     static final class Action {
 
+        /**
+         * {@code -r}: the config to reset to its default, or {@code all}.
+         */
         @Option(names = {"-r", "--reset"}, paramLabel = "<key|all>",
                 description = "Reset a specific config, or 'all' to reset everything")
         String reset;
 
+        /**
+         * {@code -s}: the config to set, as {@code key:value}.
+         */
         @Option(names = {"-s", "--set"}, paramLabel = "<key:value>", description = "Set a config as key:value")
         String set;
     }

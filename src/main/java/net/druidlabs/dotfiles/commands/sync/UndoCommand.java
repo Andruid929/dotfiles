@@ -129,7 +129,7 @@ public final class UndoCommand extends SyncCommand {
         SyncDifferences differences = preparedUndo.getDifferences();
 
         if (differences != null) {
-            describeDifferences(differences, side, true).forEach(LOGGER::info);
+            describeDifferences(differences, side, true).forEach(logger::info);
         }
 
         return ExitCode.OK;

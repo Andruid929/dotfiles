@@ -105,7 +105,7 @@ public final class PushCommand extends SyncOperationCommand {
             case UPLOADED -> {
                 notifyAndLog("Pushed {} to {}", SyncMessages.countOf(localDotfiles.size()), providerName);
 
-                SyncMessages.describeDifferences(preparedPush.getDifferences(), providerName).forEach(LOGGER::info);
+                SyncMessages.describeDifferences(preparedPush.getDifferences(), providerName).forEach(logger::info);
             }
         }
 

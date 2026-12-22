@@ -297,7 +297,7 @@ public final class PurgeCommand extends CommandAction {
             Files.deleteIfExists(tempFile);
 
         } catch (IOException e) {
-            LOGGER.warn("Failed to delete leftover temporary file '{}'", tempFile, e);
+            logger.warn("Failed to delete leftover temporary file '{}'", tempFile, e);
         }
     }
 

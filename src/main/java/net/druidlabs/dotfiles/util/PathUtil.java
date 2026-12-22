@@ -11,14 +11,14 @@ import io.github.andruid929.leutils.wora.PathFinder;
 
 /**
  * Utility class for path manipulation.
- * Includes methods for expanding/shortening home directory references (~) and handling file separators.
+ * Includes methods for expanding and shortening the home folder ({@code ~}) and handling file separators.
  */
 public final class PathUtil {
 
     /**
      * The home folder, which {@code ~} stands for.
      */
-    private static final String DEFAULT_DIR = PathFinder.USER_HOME;
+    private static final String HOME_FOLDER = PathFinder.USER_HOME;
 
     private PathUtil() {
     }
@@ -118,11 +118,11 @@ public final class PathUtil {
 
         Path path = Path.of(pathString).normalize();
 
-        if (!path.startsWith(DEFAULT_DIR)) {
+        if (!path.startsWith(HOME_FOLDER)) {
             return pathString.replace("\\", "/");
         }
 
-        Path relative = Path.of(DEFAULT_DIR).relativize(path);
+        Path relative = Path.of(HOME_FOLDER).relativize(path);
 
         return "~/" + relative.toString().replace("\\", "/");
 

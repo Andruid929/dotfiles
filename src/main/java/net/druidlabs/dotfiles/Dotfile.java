@@ -72,7 +72,7 @@ public final class Dotfile {
      *
      * @param key          a unique identifier for the dotfile.
      * @param fileContents the text content of the file.
-     * @param filePath     the directory path where the file is located.
+     * @param filePath     the folder the file is in.
      * @param filename     the name of the file.
      * @throws BlankValueException if key, fileContents or filename is missing or blank, or filePath is missing. A
      *                             blank filePath is the home folder. The key is put in its saved form first
@@ -256,8 +256,8 @@ public final class Dotfile {
     public boolean equals(Object o) {
         if (o == null || getClass() != o.getClass()) return false;
 
-        Dotfile dotFile = (Dotfile) o;
-        return Objects.equals(key, dotFile.key);
+        Dotfile other = (Dotfile) o;
+        return Objects.equals(key, other.key);
     }
 
     @Override

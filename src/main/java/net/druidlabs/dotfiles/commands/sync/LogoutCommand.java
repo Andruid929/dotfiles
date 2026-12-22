@@ -30,7 +30,7 @@ public final class LogoutCommand extends SyncCommand {
      * {@code -f}: delete the local credential without revoking it with the provider.
      */
     @Option(names = {"-f", "--force"}, description = "Skip revoking the online credential and just clear the local one")
-    boolean forceLogout;
+    boolean force;
 
     @Override
     public Integer call() {
@@ -43,7 +43,7 @@ public final class LogoutCommand extends SyncCommand {
             return reportSyncFailure("log out", e);
         }
 
-        if (forceLogout) {
+        if (force) {
             // Only decides the warning, the delete always runs. An unreadable store may hold a live login, so warn
             boolean credentialStored = store.isLoggedIn() || !store.drainUnloggedErrors().isEmpty();
 

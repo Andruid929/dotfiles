@@ -26,7 +26,7 @@ public final class PlaceCommand extends CommandAction {
      * The key of the dotfile to place, as typed; {@link #findDotfile} sanitises it.
      */
     @Parameters(index = "0", paramLabel = "<key>", description = "The key of the file to place")
-    String targetKey;
+    String key;
 
     /**
      * {@code -p}: where to place it instead of where it belongs, like {@code cp}'s destination: an existing folder gets
@@ -44,7 +44,7 @@ public final class PlaceCommand extends CommandAction {
 
     @Override
     public Integer call() {
-        Dotfile dotfile = findDotfile(targetKey);
+        Dotfile dotfile = findDotfile(key);
 
         if (dotfile == null) {
             return ExitCode.USAGE;
@@ -127,7 +127,7 @@ public final class PlaceCommand extends CommandAction {
 
             String logMessage = interpolate("Error placing dotfile with key '{}' at '{}'", dotfile.getKey(), filePath);
 
-            LOGGER.error(logMessage, e);
+            logger.error(logMessage, e);
 
             return ExitCode.SOFTWARE;
         }

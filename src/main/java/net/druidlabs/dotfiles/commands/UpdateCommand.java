@@ -26,7 +26,7 @@ public final class UpdateCommand extends CommandAction {
      * The key of the dotfile to update, as typed; {@link #findDotfile} sanitises it.
      */
     @Parameters(index = "0", paramLabel = "<key>", description = "The key to update")
-    String targetKey;
+    String key;
 
     /**
      * {@code -k}: the key to rename it to, as typed. {@code null} when not given.
@@ -49,14 +49,14 @@ public final class UpdateCommand extends CommandAction {
 
     @Override
     public Integer call() {
-        Dotfile dotfile = findDotfile(targetKey);
+        Dotfile dotfile = findDotfile(key);
 
         if (dotfile == null) {
             return ExitCode.USAGE;
         }
 
         //Kept, since setKey below changes the dotfile's
-        String key = dotfile.getKey();
+        String savedKey = dotfile.getKey();
 
         String k = null;
 
@@ -69,7 +69,7 @@ public final class UpdateCommand extends CommandAction {
                 return ExitCode.USAGE;
             }
 
-            if (k.equalsIgnoreCase(key)) {
+            if (k.equalsIgnoreCase(savedKey)) {
                 UserNotification.notify("Key already set to '{}'", k);
 
                 k = null;
@@ -85,7 +85,7 @@ public final class UpdateCommand extends CommandAction {
             //Checked on the typed text, since sanitise drops the separator and '~/missing/' would become a file
             if (PathUtil.endsWithSeparator(pathString)) {
                 UserNotification.notifyFailure("Cannot use '{}' as the path of '{}' because it ends in a separator, "
-                        + "so it names a folder. Give -p the path of the file itself", pathString.strip(), key);
+                        + "so it names a folder. Give -p the path of the file itself", pathString.strip(), savedKey);
 
                 return ExitCode.USAGE;
             }
@@ -95,7 +95,7 @@ public final class UpdateCommand extends CommandAction {
             //-p names the file itself, so a folder would leave a dotfile 'place' can never put back
             if (Files.isDirectory(newPath)) {
                 UserNotification.notifyFailure("Cannot use '{}' as the path of '{}' because that's a folder, "
-                        + "not a file", newPath, key);
+                        + "not a file", newPath, savedKey);
 
                 return ExitCode.USAGE;
             }
@@ -103,7 +103,7 @@ public final class UpdateCommand extends CommandAction {
             //A root that isn't a folder, such as a missing drive's 'Z:\', names no file, which setPathToFile refuses
             if (newPath.getFileName() == null) {
                 UserNotification.notifyFailure("Cannot use '{}' as the path of '{}' because it names no file", newPath,
-                        key);
+                        savedKey);
 
                 return ExitCode.USAGE;
             }
@@ -132,7 +132,7 @@ public final class UpdateCommand extends CommandAction {
             //rather than a mistyped -p, so say how to point the dotfile somewhere else
             String pathHint = (newFile != null) ? null
                     : interpolateAll("Use 'dotfiles update {} -p <file>' to read it from another file, or 'dotfiles "
-                    + "update {} -d -p <file>' to only change where it belongs", key);
+                    + "update {} -d -p <file>' to only change where it belongs", savedKey);
 
             SourceFile source = readSourceFile(fileToRead, pathHint);
 
@@ -147,13 +147,13 @@ public final class UpdateCommand extends CommandAction {
                 contents = null;
 
                 if (k == null && newFile == null) {
-                    UserNotification.notify("'{}' is already up to date with '{}'", key, fileToRead);
+                    UserNotification.notify("'{}' is already up to date with '{}'", savedKey, fileToRead);
 
                     return ExitCode.OK;
                 }
 
             } else {
-                String question = interpolate("Update '{}' and replace its saved contents with '{}'?", key,
+                String question = interpolate("Update '{}' and replace its saved contents with '{}'?", savedKey,
                         fileToRead);
 
                 if (!confirm(question)) {
@@ -169,7 +169,7 @@ public final class UpdateCommand extends CommandAction {
         if (k != null) {
             dotfile.setKey(k);
 
-            notifyAndLog("Key '{}' updated to '{}'", key, k);
+            notifyAndLog("Key '{}' updated to '{}'", savedKey, k);
         }
 
         if (newFile != null) {

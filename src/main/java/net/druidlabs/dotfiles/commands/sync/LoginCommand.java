@@ -38,11 +38,11 @@ public final class LoginCommand extends SyncCommand {
      * {@code -f}: with {@code -c}, replace a different credentials file already in place.
      */
     @Option(names = {"-f", "--force"}, description = "With --credentials, replace a different credentials file already in place")
-    boolean replaceCredentials;
+    boolean force;
 
     @Override
     public Integer call() {
-        if (replaceCredentials && credentialsPath == null) {
+        if (force && credentialsPath == null) {
             UserNotification.notifyFailure("Failed to log in. --force only applies with --credentials, to replace a "
                     + "credentials file already in place");
 
@@ -114,7 +114,7 @@ public final class LoginCommand extends SyncCommand {
         Path source = sanitise(credentialsPath);
 
         try {
-            result = store.importCredentials(source, replaceCredentials);
+            result = store.importCredentials(source, force);
 
         } catch (CredentialImportException e) {
             notifyAndLogFailure("Failed to import credentials. {}", e.getMessage());

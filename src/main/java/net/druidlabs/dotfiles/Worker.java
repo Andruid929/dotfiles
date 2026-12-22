@@ -50,7 +50,7 @@ public final class Worker {
      * The dotfiles for this run. {@link Dotfile} equality is on the key alone, so this never holds two entries with
      * the same key.
      */
-    private static final Set<Dotfile> loadedDotFilesSet = new HashSet<>();
+    private static final Set<Dotfile> loadedDotfilesSet = new HashSet<>();
 
     /**
      * Whether {@link #dismiss()} saves, turned off by {@link #disableSaving()}.
@@ -81,7 +81,7 @@ public final class Worker {
      * @return the dotfile with that key, or {@code null} if none is saved.
      */
     public static @Nullable Dotfile getDotfile(@NotNull String key) {
-        return loadedDotFilesSet.stream()
+        return loadedDotfilesSet.stream()
                 .filter(dotfile -> dotfile.getKey().equalsIgnoreCase(key))
                 .findFirst()
                 .orElse(null);
@@ -94,7 +94,7 @@ public final class Worker {
      * @param dotfile the dotfile to add.
      */
     public static void addDotfile(Dotfile dotfile) {
-        loadedDotFilesSet.add(dotfile);
+        loadedDotfilesSet.add(dotfile);
     }
 
     /**
@@ -102,7 +102,7 @@ public final class Worker {
      * @return {@code true} if a dotfile was removed.
      */
     public static boolean removeDotfile(@NotNull String key) {
-        return loadedDotFilesSet.removeIf(dotfile -> dotfile.getKey().equalsIgnoreCase(key));
+        return loadedDotfilesSet.removeIf(dotfile -> dotfile.getKey().equalsIgnoreCase(key));
     }
 
     /**
@@ -141,9 +141,9 @@ public final class Worker {
         }
 
         try {
-            loadedDotFilesSet.addAll(persistence.load());
+            loadedDotfilesSet.addAll(persistence.load());
 
-            loadedFingerprint = DotfilesFingerprint.of(loadedDotFilesSet);
+            loadedFingerprint = DotfilesFingerprint.of(loadedDotfilesSet);
 
         } catch (IOException e) {
             String broken = BrokenSaveFile.describeContents(e);
@@ -205,12 +205,12 @@ public final class Worker {
      * @return {@code OK}, or the exit code {@link #reportSaveFailure} picked.
      */
     private static int saveDotfiles() {
-        if (loadedFingerprint != null && loadedFingerprint.matches(loadedDotFilesSet)) {
+        if (loadedFingerprint != null && loadedFingerprint.matches(loadedDotfilesSet)) {
             return CommandLine.ExitCode.OK;
         }
 
         try {
-            persistence.save(loadedDotFilesSet);
+            persistence.save(loadedDotfilesSet);
 
             return CommandLine.ExitCode.OK;
 
@@ -279,7 +279,7 @@ public final class Worker {
      * Removes every dotfile from this run's set. The save file is not touched until {@link #dismiss()}.
      */
     public static void clearAllDotfiles() {
-        loadedDotFilesSet.clear();
+        loadedDotfilesSet.clear();
     }
 
     /**
@@ -296,7 +296,7 @@ public final class Worker {
      * @return the live set of dotfiles for this run. Changes to it are saved by {@link #dismiss()}.
      */
     public static Set<Dotfile> getLoadedDotfilesSet() {
-        return loadedDotFilesSet;
+        return loadedDotfilesSet;
     }
 
     /**

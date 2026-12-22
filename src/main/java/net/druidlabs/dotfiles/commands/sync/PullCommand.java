@@ -136,7 +136,7 @@ public final class PullCommand extends SyncOperationCommand {
                 notifyAndLog("Pulled {} from {}", SyncMessages.countOf(preparedPull.getRemoteDotfiles().size()),
                         providerName);
 
-                SyncMessages.describeDifferences(preparedPull.getDifferences(), providerName).forEach(LOGGER::info);
+                SyncMessages.describeDifferences(preparedPull.getDifferences(), providerName).forEach(logger::info);
             }
 
             case NOTHING_TO_PULL -> UserNotification.notify(nothingToPull(providerName, true));

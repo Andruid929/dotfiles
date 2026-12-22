@@ -41,7 +41,7 @@ public abstract class CommandAction implements Callable<Integer> {
      * Logger named after the concrete command class. It writes to the log file only, so use the
      * {@code notifyAndLog} helpers or {@link UserNotification} for anything the user should see.
      */
-    protected final Logger LOGGER = LoggerFactory.getLogger(this.getClass());
+    protected final Logger logger = LoggerFactory.getLogger(this.getClass());
 
     /**
      * {@code -h} or {@code --help} on every command: picocli prints the command's usage and exits.
@@ -252,7 +252,7 @@ public abstract class CommandAction implements Callable<Integer> {
      */
     protected final void notifyAndLog(String message, Object... args) {
         UserNotification.notify(message, args);
-        LOGGER.info(message, args);
+        logger.info(message, args);
     }
 
     /**
@@ -263,7 +263,7 @@ public abstract class CommandAction implements Callable<Integer> {
      */
     protected final void notifyAndLogFailure(String errorMessage, Object... args) {
         UserNotification.notifyFailure(errorMessage, args);
-        LOGGER.error(errorMessage, args);
+        logger.error(errorMessage, args);
     }
 
     /**
@@ -279,7 +279,7 @@ public abstract class CommandAction implements Callable<Integer> {
 
         String logMessage = interpolate(errorMessage, args);
 
-        LOGGER.error(logMessage, e);
+        logger.error(logMessage, e);
     }
 
 }

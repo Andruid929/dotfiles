@@ -53,9 +53,6 @@ public enum SyncState {
      */
     FIRST_SYNC;
 
-    SyncState() {
-    }
-
     /**
      * Works out the state. The checks run in this order, so each is a single comparison: no remote copy, then both
      * sides the same, then no snapshot, then which side still matches the snapshot.

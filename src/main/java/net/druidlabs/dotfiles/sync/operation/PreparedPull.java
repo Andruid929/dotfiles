@@ -66,14 +66,14 @@ public final class PreparedPull {
      * @return this machine's dotfiles as they were when prepared, which a pull backs up before replacing them, even
      * when there are none.
      */
-    public @NotNull @Unmodifiable Set<Dotfile> getLocalDotfiles() {
+    @NotNull @Unmodifiable Set<Dotfile> getLocalDotfiles() {
         return localDotfiles;
     }
 
     /**
      * @return the hash of {@link #getLocalDotfiles()}.
      */
-    public @NotNull String getLocalDotfilesHash() {
+    @NotNull String getLocalDotfilesHash() {
         return localDotfilesHash;
     }
 
@@ -89,7 +89,7 @@ public final class PreparedPull {
      * @return the hash of {@link #getRemoteDotfiles()}, which {@code .sync} records once they're saved, or
      * {@code null} if there's no remote save file.
      */
-    public @Nullable String getRemoteDotfilesHash() {
+    @Nullable String getRemoteDotfilesHash() {
         return comparison.remoteHash();
     }
 
@@ -109,7 +109,7 @@ public final class PreparedPull {
      * or it was taken with another provider. Its hash becomes the new undo record's previous hash, and its undo
      * record names the backup to delete once the new one is recorded.
      */
-    public @Nullable SyncSnapshot getSnapshot() {
+    @Nullable SyncSnapshot getSnapshot() {
         return comparison.snapshot();
     }
 

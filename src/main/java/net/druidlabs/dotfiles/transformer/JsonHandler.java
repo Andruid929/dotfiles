@@ -33,7 +33,7 @@ public final class JsonHandler {
      * The Jackson type for reading a list of dotfiles. Dotfiles are read as a list, not a set, so duplicate keys can
      * still be found.
      */
-    public static final TypeReference<List<Dotfile>> DOT_FILES_LIST_TYPE = new TypeReference<>() {
+    private static final TypeReference<List<Dotfile>> DOT_FILES_LIST_TYPE = new TypeReference<>() {
     };
 
     /**
@@ -158,17 +158,6 @@ public final class JsonHandler {
         }
 
         return List.copyOf(duplicateKeys);
-    }
-
-    /**
-     * @param jsonString the JSON to read.
-     * @param reference  the type to read it as.
-     * @param <T>        the type to read it as.
-     * @return the parsed value.
-     * @throws JsonProcessingException if {@code jsonString} is not valid JSON for that type.
-     */
-    public static <T> T deserialise(String jsonString, TypeReference<T> reference) throws JsonProcessingException {
-        return mapper.readValue(jsonString, reference);
     }
 
 }

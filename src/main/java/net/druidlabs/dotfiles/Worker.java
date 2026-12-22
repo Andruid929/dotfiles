@@ -124,7 +124,7 @@ public final class Worker {
      * Loads the configs, creates any missing app files and loads the saved dotfiles. If the files can't be created or
      * the save file can't be read, reports it and exits rather than running with an empty set. A save file whose
      * contents are broken (it doesn't parse, or isn't UTF-8) is recorded instead, with saving disabled so nothing can
-     * write over it, for {@code Main} to stop every command that would use the dotfiles ({@link #isSaveFileBroken()}).
+     * write over it, for {@code Main} to stop every command that would use the dotfiles ({@link #getBrokenSaveFileMessage()}).
      */
     public static void start() {
         configuration = Configuration.createInstance();
@@ -293,25 +293,10 @@ public final class Worker {
     }
 
     /**
-     * @return {@code false} once {@link #disableSaving()} has been called.
-     */
-    public static boolean isSavingEnabled() {
-        return savingEnabled;
-    }
-
-    /**
      * @return the live set of dotfiles for this run. Changes to it are saved by {@link #dismiss()}.
      */
     public static Set<Dotfile> getLoadedDotfilesSet() {
         return loadedDotFilesSet;
-    }
-
-    /**
-     * @return {@code true} if {@link #start()} found the save file's contents broken, in which case the set is empty
-     * and saving is disabled.
-     */
-    public static boolean isSaveFileBroken() {
-        return brokenSaveFileMessage != null;
     }
 
     /**

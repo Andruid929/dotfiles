@@ -21,6 +21,7 @@ import net.druidlabs.dotfiles.Dotfile;
 import net.druidlabs.dotfiles.exceptions.BlankValueException;
 import net.druidlabs.dotfiles.exceptions.DuplicateKeysException;
 import net.druidlabs.dotfiles.exceptions.NullDocumentException;
+import net.druidlabs.dotfiles.exceptions.NullEntriesException;
 
 class JsonHandlerTest {
 
@@ -340,10 +341,6 @@ class JsonHandlerTest {
     }
 
     /**
-     * A {@code null} left where an entry was removed. It used to load as a {@code null} dotfile and fail later,
-     * outside {@code Worker.start()}'s handling.
-     */
-    /**
      * A whole file of {@code null}, as a script writing an empty value can leave it, which Jackson reads as a
      * {@code null} list rather than a failure.
      */
@@ -354,13 +351,20 @@ class JsonHandlerTest {
         assertEquals("It holds null rather than a list of dotfiles", e.getOriginalMessage());
     }
 
+    /**
+     * A {@code null} left where an entry was removed. It used to load as a {@code null} dotfile and fail later,
+     * outside {@code Worker.start()}'s handling.
+     */
     @Test
-    void deserialise_withNullLeftByHandEdit_shouldThrowJsonProcessingException() {
+    void deserialise_withNullLeftByHandEdit_shouldThrowNullEntriesException() {
         String jsonString = """
                 [{"key": "vimrc", "fileContents": "set number", "filePath": "~", "filename": ".vimrc"}, null]
                 """;
 
-        assertThrows(JsonProcessingException.class, () -> JsonHandler.deserialiseToSet(jsonString));
+        var e = assertThrows(NullEntriesException.class, () -> JsonHandler.deserialiseToSet(jsonString));
+
+        assertEquals(List.of(2), e.getEntryNumbers());
+        assertEquals("Entry 2 is null", e.getOriginalMessage());
     }
 
     /**
@@ -368,12 +372,15 @@ class JsonHandlerTest {
      * "Unexpected error occurred" rather than the message for a bad file.
      */
     @Test
-    void deserialise_withTwoNullsLeftByHandEdit_shouldThrowJsonProcessingException() {
+    void deserialise_withTwoNullsLeftByHandEdit_shouldThrowNullEntriesException() {
         String jsonString = """
                 [null, {"key": "vimrc", "fileContents": "set number", "filePath": "~", "filename": ".vimrc"}, null]
                 """;
 
-        assertThrows(JsonProcessingException.class, () -> JsonHandler.deserialiseToSet(jsonString));
+        var e = assertThrows(NullEntriesException.class, () -> JsonHandler.deserialiseToSet(jsonString));
+
+        assertEquals(List.of(1, 3), e.getEntryNumbers());
+        assertEquals("Entries 1, 3 are null", e.getOriginalMessage());
     }
 
 }

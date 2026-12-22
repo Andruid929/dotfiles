@@ -156,7 +156,7 @@ public final class PathUtil {
      * @return the path with every run of {@code /} or {@code \} replaced by one OS separator.
      */
     @NotNull
-    public static String handleSeparators(@NotNull String pathString) {
+    private static String handleSeparators(@NotNull String pathString) {
         return pathString.replaceAll("[/\\\\]+", Matcher.quoteReplacement(File.separator));
     }
 }

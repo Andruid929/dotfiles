@@ -104,14 +104,6 @@ public final class Configuration {
     }
 
     /**
-     * @param configKey the config key to check, as a user would type it.
-     * @return {@code true} if {@code configKey} matches a known {@link ConfigOption}.
-     */
-    public static boolean isExistingConfig(@NotNull String configKey) {
-        return ConfigOption.fromInput(configKey) != null;
-    }
-
-    /**
      * Loads the config file, or the defaults only if it doesn't exist. If it exists but could not be read, the
      * defaults are used and saving is blocked so the file is never overwritten.
      *

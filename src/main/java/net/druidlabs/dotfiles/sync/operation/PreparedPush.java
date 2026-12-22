@@ -66,14 +66,14 @@ public final class PreparedPush {
      * @return the local dotfiles in canonical form, the exact text to upload, so the upload and the recorded hash
      * can't come from two serialisations that differ.
      */
-    public @NotNull String getLocalDotfilesCanonical() {
+    @NotNull String getLocalDotfilesCanonical() {
         return localDotfilesCanonical;
     }
 
     /**
      * @return the hash of {@link #getLocalDotfilesCanonical()}, which {@code .sync} records once it's uploaded.
      */
-    public @NotNull String getLocalDotfilesHash() {
+    @NotNull String getLocalDotfilesHash() {
         return localDotfilesHash;
     }
 
@@ -82,7 +82,7 @@ public final class PreparedPush {
      * there's no remote save file and so nothing to back up. An empty set is a remote file holding no dotfiles, which
      * is still backed up.
      */
-    public @Nullable @Unmodifiable Set<Dotfile> getRemoteDotfiles() {
+    @Nullable @Unmodifiable Set<Dotfile> getRemoteDotfiles() {
         return comparison.remoteDotfiles();
     }
 
@@ -91,7 +91,7 @@ public final class PreparedPush {
      * or it was taken with another provider. Its hash becomes the new undo record's previous hash, and its undo
      * record names the backup to delete once the new one is recorded.
      */
-    public @Nullable SyncSnapshot getSnapshot() {
+    @Nullable SyncSnapshot getSnapshot() {
         return comparison.snapshot();
     }
 

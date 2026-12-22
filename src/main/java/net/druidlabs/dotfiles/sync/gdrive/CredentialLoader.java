@@ -12,6 +12,7 @@ import java.io.StringReader;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
+import net.druidlabs.dotfiles.constants.Names;
 import net.druidlabs.dotfiles.sync.exceptions.MissingCredentialsException;
 import net.druidlabs.dotfiles.sync.exceptions.SyncException;
 import net.druidlabs.dotfiles.util.ExceptionUtil;
@@ -21,11 +22,6 @@ import net.druidlabs.dotfiles.util.ExceptionUtil;
  * The file must be a "Desktop app" client, saved as {@code credentials.json}.
  */
 public final class CredentialLoader {
-
-    /**
-     * The name the user's client credentials file must have.
-     */
-    public static final String CREDENTIALS_FILENAME = "credentials.json";
 
     /**
      * The guide to creating the client credentials, linked from the missing-file message. It only resolves once the
@@ -45,7 +41,7 @@ public final class CredentialLoader {
      *                                     desktop OAuth client file.
      */
     public static @NotNull GoogleClientSecrets load(@NotNull Path gDriveFolderPath) throws SyncException {
-        Path credentialsJsonPath = gDriveFolderPath.resolve(CREDENTIALS_FILENAME);
+        Path credentialsJsonPath = gDriveFolderPath.resolve(Names.CREDENTIALS_FILENAME);
 
         if (Files.notExists(credentialsJsonPath)) {
             String message = interpolate("Credentials file '{}' not found. Create a Desktop app OAuth client for the Google Drive API, then add its downloaded file with 'dotfiles login --credentials <path>'{}Setup guide: {}",

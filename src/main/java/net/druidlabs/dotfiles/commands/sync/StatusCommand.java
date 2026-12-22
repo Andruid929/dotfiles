@@ -88,9 +88,7 @@ public final class StatusCommand extends SyncCommand {
                     break checkForLoggedInIssues;
                 }
 
-                String toLog = buildErrorsString(unloggedErrors);
-
-                notifyAndLogFailure(toLog);
+                notifyAndLogFailure(withLoginErrors("Failed to verify login status", unloggedErrors));
 
                 UserNotification.notifyFailure("Use 'dotfiles logout --force' to delete the stored login, then log in "
                         + "again with 'dotfiles login'");
@@ -312,18 +310,6 @@ public final class StatusCommand extends SyncCommand {
      */
     private static @NotNull String nothingToSync(@NotNull String providerName) {
         return interpolate("Nothing to sync, there are no dotfiles on this machine or on {}", providerName);
-    }
-
-    /**
-     * @param errors why the stored login couldn't be read, from {@code drainUnloggedErrors()}.
-     * @return a "Failed to verify login status" line with each error on its own line after it.
-     */
-    private @NotNull String buildErrorsString(@NotNull List<String> errors) {
-        String lineSeparator = System.lineSeparator();
-
-        String errorsString = String.join(lineSeparator, errors);
-
-        return interpolate("{}{}{}", "Failed to verify login status", lineSeparator, errorsString);
     }
 
     /**

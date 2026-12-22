@@ -2,6 +2,9 @@ package net.druidlabs.dotfiles.commands.sync;
 
 import org.jetbrains.annotations.NotNull;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import net.druidlabs.dotfiles.commands.CommandAction;
 import net.druidlabs.dotfiles.sync.exceptions.MissingCredentialsException;
 import net.druidlabs.dotfiles.sync.exceptions.MissingSyncProviderException;
@@ -51,6 +54,22 @@ public abstract class SyncCommand extends CommandAction {
                 yield ExitCode.SOFTWARE;
             }
         };
+    }
+
+    /**
+     * Words a stored login that couldn't be read, with each of the store's reasons on its own line after the first.
+     *
+     * @param head   the line saying what failed, such as "Failed to verify login status".
+     * @param errors why the stored login couldn't be read, from {@code drainUnloggedErrors()}.
+     * @return the lines, joined with the system's line separator.
+     */
+    protected static @NotNull String withLoginErrors(@NotNull String head, @NotNull List<String> errors) {
+        List<String> lines = new ArrayList<>();
+
+        lines.add(head);
+        lines.addAll(errors);
+
+        return String.join(System.lineSeparator(), lines);
     }
 
 }

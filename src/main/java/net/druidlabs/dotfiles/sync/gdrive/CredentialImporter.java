@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
+import net.druidlabs.dotfiles.constants.Names;
 import net.druidlabs.dotfiles.io.IOTasks;
 import net.druidlabs.dotfiles.sync.CredentialImportResult;
 import net.druidlabs.dotfiles.sync.exceptions.CredentialImportException;
@@ -63,7 +64,7 @@ final class CredentialImporter {
             throw new CredentialImportException(message, e);
         }
 
-        Path credentialsJsonPath = gDriveFolderPath.resolve(CredentialLoader.CREDENTIALS_FILENAME);
+        Path credentialsJsonPath = gDriveFolderPath.resolve(Names.CREDENTIALS_FILENAME);
 
         boolean credentialsInPlace = Files.exists(credentialsJsonPath);
 
@@ -126,7 +127,7 @@ final class CredentialImporter {
             entries.forEach(matches::add);
 
         } catch (IOException e) {
-            String message = ExceptionUtil.withReason(e, "Failed to look inside '" + source + "'");
+            String message = ExceptionUtil.withReason(e, interpolate("Failed to look inside '{}'", source));
 
             throw new CredentialImportException(message, e);
         }
@@ -171,7 +172,7 @@ final class CredentialImporter {
             return Files.readAllBytes(sourceFile);
 
         } catch (IOException e) {
-            String message = ExceptionUtil.withReason(e, "Failed to read '" + sourceFile + "'");
+            String message = ExceptionUtil.withReason(e, interpolate("Failed to read '{}'", sourceFile));
 
             throw new CredentialImportException(message, e);
         }

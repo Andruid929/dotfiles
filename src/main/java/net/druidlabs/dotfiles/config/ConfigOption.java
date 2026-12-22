@@ -6,6 +6,7 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.Arrays;
+import java.util.Locale;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
@@ -148,7 +149,7 @@ public enum ConfigOption {
         final static Function<String, String> BOOLEAN_VALIDATOR = s -> {
             String trimmed = SIMPLE_STRING_VALIDATOR.apply(s);
 
-            return switch (trimmed.toLowerCase()) {
+            return switch (trimmed.toLowerCase(Locale.ROOT)) {
                 case "on", "1", "true", "t" -> "true";
                 case "off", "0", "false", "f" -> "false";
                 default -> throw new InvalidConfigException("'{}' is not a supported true/false value", trimmed);

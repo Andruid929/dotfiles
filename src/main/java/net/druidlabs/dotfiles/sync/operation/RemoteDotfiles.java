@@ -29,19 +29,19 @@ final class RemoteDotfiles {
      *
      * @param content   the file's contents, as fetched.
      * @param provider  the provider the file is on, for the message.
-     * @param operation what to run again once the file is fixed, as in "then push again".
+     * @param runAgain  what to run again once the file is fixed, as in "then push again".
      * @return the remote dotfiles.
      * @throws RemoteUnreadableException if the file can't be read as dotfiles. Its message says where the file breaks
      *                                   without quoting any of it, since the file can hold secrets such as a saved
      *                                   {@code .netrc}.
      */
     static @NotNull Set<Dotfile> parse(@NotNull String content, @NotNull SyncProvider provider,
-                                       @NotNull String operation) throws RemoteUnreadableException {
+                                       @NotNull String runAgain) throws RemoteUnreadableException {
         try {
             return JsonHandler.deserialiseToSet(content);
 
         } catch (JsonProcessingException e) {
-            throw new RemoteUnreadableException(unreadableMessage(e, provider.getName(), operation), e);
+            throw new RemoteUnreadableException(unreadableMessage(e, provider.getName(), runAgain), e);
         }
     }
 
@@ -51,19 +51,19 @@ final class RemoteDotfiles {
      *
      * @param e            why the file couldn't be read.
      * @param providerName the provider's display name.
-     * @param operation    the operation to run again once it's fixed.
+     * @param runAgain     what to run again once it's fixed.
      * @return the message to show the user.
      */
     private static @NotNull String unreadableMessage(@NotNull JsonProcessingException e, @NotNull String providerName,
-                                                     @NotNull String operation) {
+                                                     @NotNull String runAgain) {
         String reason = ExceptionUtil.describeParseFailure(e);
 
         if (reason != null) {
             return interpolate("Failed to read the dotfiles on {}. {}. Fix or delete the save file on {}, then {} "
-                    + "again", providerName, reason, providerName, operation);
+                    + "again", providerName, reason, providerName, runAgain);
         }
 
         return interpolate("Failed to read the dotfiles on {} because the save file isn't valid. Fix or delete it on "
-                + "{}, then {} again", providerName, providerName, operation);
+                + "{}, then {} again", providerName, providerName, runAgain);
     }
 }

@@ -1,5 +1,7 @@
 package net.druidlabs.dotfiles.commands;
 
+import static io.github.andruid929.leutils.stringutil.StringFormatter.interpolate;
+
 import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
@@ -42,7 +44,7 @@ public final class ListCommand extends CommandAction {
 
         keyWidth = Math.max(keyWidth, 3);
 
-        String format = "%-5s %-" + keyWidth + "s  %s";
+        String format = interpolate("%-5s %-{}s  %s", keyWidth);
 
         UserNotification.notify(format.formatted("Num", "Key", "Filepath"));
         UserNotification.notify(format.formatted("---", "---", "--------"));

@@ -35,9 +35,9 @@ import net.druidlabs.dotfiles.transformer.JsonHandler;
 public final class BackupStore {
 
     /**
-     * What a backup's hash is called in the message when it's malformed.
+     * What a backup's hash is called in the message when it's malformed, here and in {@link UndoRecord}.
      */
-    private static final String HASH_NAME = "Backup hash";
+    static final String HASH_NAME = "Backup hash";
 
     /**
      * The folder the backups are kept in.

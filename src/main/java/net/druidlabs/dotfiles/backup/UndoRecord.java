@@ -51,7 +51,7 @@ public record UndoRecord(@NotNull SyncOperation operation, @NotNull Instant perf
         }
 
         if (backupHash != null) {
-            HashHandler.requireHash(backupHash, "Backup hash");
+            HashHandler.requireHash(backupHash, BackupStore.HASH_NAME);
 
         } else if (operation == SyncOperation.PULL) {
             throw new IllegalArgumentException("A pull always replaces the local dotfiles, so it needs a backup");

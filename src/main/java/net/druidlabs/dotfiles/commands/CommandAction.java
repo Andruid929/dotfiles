@@ -12,6 +12,7 @@ import java.nio.charset.CharacterCodingException;
 import java.nio.file.Files;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.util.Locale;
 import java.util.Scanner;
 import java.util.concurrent.Callable;
 
@@ -93,7 +94,7 @@ public abstract class CommandAction implements Callable<Integer> {
                 return false;
             }
 
-            switch (INPUT.nextLine().trim().toLowerCase()) {
+            switch (INPUT.nextLine().trim().toLowerCase(Locale.ROOT)) {
                 case "y", "yes" -> {
                     return true;
                 }

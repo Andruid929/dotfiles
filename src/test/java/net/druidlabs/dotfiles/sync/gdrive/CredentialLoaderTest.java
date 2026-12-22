@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 
+import net.druidlabs.dotfiles.constants.Names;
 import net.druidlabs.dotfiles.sync.exceptions.MissingCredentialsException;
 import net.druidlabs.dotfiles.sync.exceptions.SyncException;
 
@@ -23,7 +24,7 @@ class CredentialLoaderTest {
     Path gDriveFolder;
 
     private Path placeByHand(String contents) throws IOException {
-        return Files.writeString(gDriveFolder.resolve(CredentialLoader.CREDENTIALS_FILENAME), contents);
+        return Files.writeString(gDriveFolder.resolve(Names.CREDENTIALS_FILENAME), contents);
     }
 
     @Test
@@ -65,7 +66,7 @@ class CredentialLoaderTest {
 
     @Test
     void load_credentialsFolderInsteadOfFile_shouldThrowSyncException() throws IOException {
-        Files.createDirectory(gDriveFolder.resolve(CredentialLoader.CREDENTIALS_FILENAME));
+        Files.createDirectory(gDriveFolder.resolve(Names.CREDENTIALS_FILENAME));
 
         assertThrows(SyncException.class, () -> CredentialLoader.load(gDriveFolder));
     }

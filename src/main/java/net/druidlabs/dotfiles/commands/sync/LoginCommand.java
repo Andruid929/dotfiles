@@ -101,12 +101,8 @@ public final class LoginCommand extends SyncCommand {
         List<String> unloggedErrors = store.drainUnloggedErrors();
 
         if (!unloggedErrors.isEmpty()) {
-            String lineSeparator = System.lineSeparator();
-
-            String unloggedErrorsString = String.join(lineSeparator, unloggedErrors);
-
-            notifyAndLogFailure("Failed to import credentials, the stored login could not be read{}{}", lineSeparator,
-                    unloggedErrorsString);
+            notifyAndLogFailure(withLoginErrors("Failed to import credentials, the stored login could not be read",
+                    unloggedErrors));
 
             UserNotification.notifyFailure("Use 'dotfiles logout --force' to delete it, then try again");
 

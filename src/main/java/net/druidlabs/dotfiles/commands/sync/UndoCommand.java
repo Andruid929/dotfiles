@@ -187,8 +187,8 @@ public final class UndoCommand extends SyncCommand {
         String backupPath = new BackupStore().pathFor(backupHash).toString();
 
         if (undo.operation() == SyncOperation.PULL) {
-            return List.of("The dotfiles from before the pull are kept in '" + backupPath + "'",
-                    "To put them back anyway, copy that file over '" + FilePaths.SAVE_FILE + "'");
+            return List.of(interpolate("The dotfiles from before the pull are kept in '{}'", backupPath),
+                    interpolate("To put them back anyway, copy that file over '{}'", FilePaths.SAVE_FILE));
         }
 
         return List.of(interpolate("The dotfiles from before the push are kept in '{}'", backupPath));
@@ -248,13 +248,13 @@ public final class UndoCommand extends SyncCommand {
         if (!onlyBackup.isEmpty()) {
             lines.add(undone
                     ? interpolate("Put back on {}: {}", side, onlyBackup)
-                    : "Only in the backup: " + onlyBackup);
+                    : interpolate("Only in the backup: {}", onlyBackup));
         }
 
         if (!changed.isEmpty()) {
             lines.add(undone
                     ? interpolate("Changed back on {}: {}", side, changed)
-                    : "Different from the backup: " + changed);
+                    : interpolate("Different from the backup: {}", changed));
         }
 
         return lines;

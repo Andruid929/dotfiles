@@ -44,6 +44,18 @@ public final class Names {
      */
     public static final String SYNC_SNAPSHOT_FILENAME = ".sync";
 
+    /**
+     * The name of the client credentials file the user supplies, in the provider's folder in the local app data
+     * folder. Changing it would make every machine's credentials look missing.
+     */
+    public static final String CREDENTIALS_FILENAME = "credentials.json";
+
+    /**
+     * The name of the folder holding the stored login, beside {@link #CREDENTIALS_FILENAME}. Changing it would log
+     * every machine out without revoking anything.
+     */
+    public static final String TOKENS_FOLDER_NAME = "tokens";
+
     private Names() {
         //Utility classes cannot be instantiated
     }

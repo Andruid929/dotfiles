@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Optional;
 
 import net.druidlabs.dotfiles.constants.FilePaths;
+import net.druidlabs.dotfiles.constants.Names;
 import net.druidlabs.dotfiles.io.IOTasks;
 import net.druidlabs.dotfiles.sync.exceptions.CredentialImportException;
 import net.druidlabs.dotfiles.sync.exceptions.MissingCredentialsException;
@@ -48,7 +49,7 @@ public interface RemoteStore {
      * This is the only folder that {@link #logout()} and {@link #discardLocalCredential()} delete.
      */
     default @NotNull Path tokensPath() {
-        return secureFilesPath().resolve("tokens");
+        return secureFilesPath().resolve(Names.TOKENS_FOLDER_NAME);
     }
 
     /**

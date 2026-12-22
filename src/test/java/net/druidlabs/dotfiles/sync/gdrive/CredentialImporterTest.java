@@ -20,6 +20,7 @@ import java.nio.file.attribute.FileTime;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.time.Instant;
 
+import net.druidlabs.dotfiles.constants.Names;
 import net.druidlabs.dotfiles.sync.CredentialImportResult;
 import net.druidlabs.dotfiles.sync.exceptions.CredentialImportException;
 import net.druidlabs.dotfiles.sync.exceptions.SyncException;
@@ -67,7 +68,7 @@ class CredentialImporterTest {
     }
 
     private Path credentialsInPlace() {
-        return gDriveFolder.resolve(CredentialLoader.CREDENTIALS_FILENAME);
+        return gDriveFolder.resolve(Names.CREDENTIALS_FILENAME);
     }
 
     @Test

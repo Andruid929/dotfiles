@@ -1,5 +1,7 @@
 package net.druidlabs.dotfiles.sync.operation;
 
+import static io.github.andruid929.leutils.stringutil.StringFormatter.interpolate;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 
 import org.jetbrains.annotations.NotNull;
@@ -104,13 +106,23 @@ final class SyncRecorder {
      * @return the warning to show the user.
      */
     static @NotNull String firstSyncWarning(@NotNull String treatedAsFirstSync, @NotNull IOException e) {
-        String firstSync = "so " + treatedAsFirstSync + " is treated as a first sync";
+        return unreadableRecord(e, interpolate(", so {} is treated as a first sync", treatedAsFirstSync));
+    }
 
+    /**
+     * Words why {@code .sync} couldn't be read: damaged, for one that doesn't parse, or the file-system reason.
+     * Every operation that reads it words this part the same way, and only what happens next differs.
+     *
+     * @param e    why {@code .sync} couldn't be read.
+     * @param tail what follows, starting with its own punctuation, as in ", so nothing was undone".
+     * @return the message to show the user.
+     */
+    static @NotNull String unreadableRecord(@NotNull IOException e, @NotNull String tail) {
         if (e instanceof JsonProcessingException) {
-            return "Couldn't read the sync record because it is damaged, " + firstSync;
+            return "Couldn't read the sync record because it is damaged" + tail;
         }
 
-        return ExceptionUtil.withReason(e, "Couldn't read the sync record", ", " + firstSync);
+        return ExceptionUtil.withReason(e, "Couldn't read the sync record", tail);
     }
 
     /**

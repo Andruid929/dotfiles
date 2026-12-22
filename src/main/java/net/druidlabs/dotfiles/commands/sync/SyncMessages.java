@@ -109,7 +109,7 @@ final class SyncMessages {
         List<String> lines = new ArrayList<>();
 
         if (!differences.getOnlyLocal().isEmpty()) {
-            lines.add("Only on this machine: " + String.join(", ", differences.getOnlyLocal()));
+            lines.add(interpolate("Only on this machine: {}", String.join(", ", differences.getOnlyLocal())));
         }
 
         if (!differences.getOnlyRemote().isEmpty()) {
@@ -120,7 +120,7 @@ final class SyncMessages {
         }
 
         if (!differences.getChanged().isEmpty()) {
-            lines.add("Different on each: " + String.join(", ", differences.getChanged()));
+            lines.add(interpolate("Different on each: {}", String.join(", ", differences.getChanged())));
         }
 
         return lines;

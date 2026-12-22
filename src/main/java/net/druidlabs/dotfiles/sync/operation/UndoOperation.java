@@ -344,7 +344,7 @@ public final class UndoOperation {
             throw new IllegalStateException("A pull's undo record always names a backup");
         }
 
-        PreparedUndo.Backup backup = readBackup(backupHash, "pull");
+        PreparedUndo.Backup backup = readBackup(backupHash, undo.operation());
 
         String localDotfilesHash = HashHandler.hashDotfiles(localDotfiles);
 
@@ -391,7 +391,7 @@ public final class UndoOperation {
         String backupHash = undo.backupHash();
 
         //A first push replaced nothing, so it has no backup, and undoing it leaves no dotfiles on the remote
-        PreparedUndo.Backup backup = (backupHash == null) ? null : readBackup(backupHash, "push");
+        PreparedUndo.Backup backup = (backupHash == null) ? null : readBackup(backupHash, undo.operation());
 
         Set<Dotfile> undoneDotfiles = (backup == null) ? Set.of() : backup.dotfiles();
 
@@ -436,13 +436,8 @@ public final class UndoOperation {
         try {
             return recorder.read().orElse(null);
 
-        } catch (JsonProcessingException e) {
-            throw new SyncException("Couldn't read the sync record because it is damaged, so nothing was undone", e);
-
         } catch (IOException e) {
-            String message = ExceptionUtil.withReason(e, "Couldn't read the sync record", ", so nothing was undone");
-
-            throw new SyncException(message, e);
+            throw new SyncException(SyncRecorder.unreadableRecord(e, ", so nothing was undone"), e);
         }
     }
 
@@ -450,13 +445,13 @@ public final class UndoOperation {
      * Reads the backup an undo record names, checked against its name, and parses it.
      *
      * @param hash      the backup's hash.
-     * @param operation the operation that wrote it, as in "the backup of the last pull".
+     * @param operation the operation that took it, named in "The backup of the last pull".
      * @return the backup's text and dotfiles.
      * @throws SyncException if the backup is missing, damaged, can't be read or can't be parsed.
      */
-    private @NotNull PreparedUndo.Backup readBackup(@NotNull String hash, @NotNull String operation)
+    private @NotNull PreparedUndo.Backup readBackup(@NotNull String hash, @NotNull SyncOperation operation)
             throws SyncException {
-        String theBackup = "The backup of the last " + operation;
+        String theBackup = "The backup of the last " + operation.name().toLowerCase(Locale.ROOT);
 
         try {
             String text = backupStore.read(hash);

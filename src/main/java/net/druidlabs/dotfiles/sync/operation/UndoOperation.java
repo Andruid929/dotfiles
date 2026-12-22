@@ -464,7 +464,7 @@ public final class UndoOperation {
             return new PreparedUndo.Backup(text, JsonHandler.deserialiseToSet(text));
 
         } catch (NoSuchFileException e) {
-            throw new SyncException(theBackup + " is missing, so there's nothing to put back", e);
+            throw new SyncException(theBackup + " is missing, so nothing was undone", e);
 
         } catch (BackupDamagedException e) {
             throw new SyncException(theBackup + " doesn't match its name, so it was damaged or edited, and nothing was "

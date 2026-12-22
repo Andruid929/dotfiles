@@ -92,7 +92,7 @@ final class DriveSaveFileClient {
         List<File> folders = searchDrive(DriveFileUtil.dotfilesFolderQuery(), "files(id)", "search Google Drive");
 
         File folder = getResultFromSearch(folders,
-                "Found multiple dotfiles folders on Drive, merge or delete the extra one");
+                "Found more than one dotfiles folder on Google Drive, merge them or delete the extra one");
 
         if (folder == null) {
             return null;
@@ -120,7 +120,8 @@ final class DriveSaveFileClient {
                 "files(id, md5Checksum)", "search the dotfiles folder on Google Drive");
 
         File saveFile = getResultFromSearch(saveFiles,
-                "Found multiple dotfiles files on Drive, merge or delete the extra one");
+                "Found more than one save file in the dotfiles folder on Google Drive, merge them or delete the "
+                        + "extra one");
 
         if (saveFile == null) {
             return null;
@@ -129,11 +130,11 @@ final class DriveSaveFileClient {
         String saveFileId = saveFile.getId();
 
         if (saveFileId == null || saveFileId.isBlank()) {
-            throw new SyncException("Google Drive left out the saved file's ID. Try again");
+            throw new SyncException("Google Drive left out the save file's ID. Try again");
         }
 
         if (saveFile.getMd5Checksum() == null) {
-            throw new SyncException("Saved file on Drive does not have a checksum");
+            throw new SyncException("Google Drive left out the save file's checksum. Try again");
         }
 
         return saveFile;
@@ -302,7 +303,7 @@ final class DriveSaveFileClient {
 
         if (checksum == null || !checksum.equals(DriveFileUtil.md5Hex(contentAsBytes))) {
             throw new SyncException("Failed to upload dotfiles to Google Drive, "
-                    + "the copy on Drive doesn't match what was sent. Try again");
+                    + "the copy on Google Drive doesn't match what was sent. Try again");
         }
 
         return checksum;

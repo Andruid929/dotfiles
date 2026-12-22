@@ -70,8 +70,10 @@ public final class PurgeCommand extends CommandAction {
                 brokenCopies = IOTasks.brokenCopiesOf(FilePaths.SAVE_FILE);
 
             } catch (IOException e) {
-                notifyAndLogFailureWithException(interpolate("Unable to read the app folder '{}'",
-                        FilePaths.APP_FOLDER_DIR), e);
+                String message = ExceptionUtil.withReason(e,
+                        "Failed to read the app folder '" + FilePaths.APP_FOLDER_DIR + "'", ", so nothing was purged");
+
+                notifyAndLogFailureWithException(message, e);
 
                 return ExitCode.SOFTWARE;
             }
@@ -286,7 +288,7 @@ public final class PurgeCommand extends CommandAction {
             Files.deleteIfExists(tempFile);
 
         } catch (IOException e) {
-            LOGGER.warn("Unable to delete leftover temporary file '{}'", tempFile, e);
+            LOGGER.warn("Failed to delete leftover temporary file '{}'", tempFile, e);
         }
     }
 

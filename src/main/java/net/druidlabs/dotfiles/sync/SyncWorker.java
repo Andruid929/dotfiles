@@ -1,5 +1,7 @@
 package net.druidlabs.dotfiles.sync;
 
+import static io.github.andruid929.leutils.stringutil.StringFormatter.interpolate;
+
 import com.fasterxml.jackson.core.JsonProcessingException;
 
 import org.jetbrains.annotations.Contract;
@@ -36,7 +38,11 @@ public final class SyncWorker {
         SyncProvider provider = Worker.getConfiguration().getSyncProvider();
 
         if (provider == null) {
-            throw new MissingSyncProviderException("No sync provider set. Use 'dotfiles config --set SyncProvider:GDrive' to use Google drive");
+            //Named from the provider, so its id and name can't drift from what config accepts and shows
+            SyncProvider example = SyncProvider.GOOGLE_DRIVE;
+
+            throw new MissingSyncProviderException(interpolate("No sync provider set. Use 'dotfiles config --set "
+                    + "SyncProvider:{}' to use {}", example.getId(), example.getName()));
         }
 
         return switch (provider) {

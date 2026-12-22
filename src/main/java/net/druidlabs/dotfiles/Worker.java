@@ -135,7 +135,7 @@ public final class Worker {
         } catch (IOException ioe) {
             String file = (ioe instanceof FileSystemException fse) ? fse.getFile() : null;
 
-            String create = "Unable to create " + ((file == null) ? "the app files" : "'" + file + "'");
+            String create = "Failed to create " + ((file == null) ? "the app files" : "'" + file + "'");
 
             exitOnStartFailure(ExceptionUtil.withReason(ioe, create, ". Exiting"), ioe);
         }

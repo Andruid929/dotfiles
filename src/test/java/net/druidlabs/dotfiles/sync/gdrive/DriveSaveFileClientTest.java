@@ -189,7 +189,8 @@ class DriveSaveFileClientTest {
 
         SyncException e = assertThrows(SyncException.class, () -> drive.client().uploadSaveFile(SAVE_FILE));
 
-        assertEquals("Found multiple dotfiles folders on Drive, merge or delete the extra one", e.getMessage());
+        assertEquals("Found more than one dotfiles folder on Google Drive, merge them or delete the extra one",
+                e.getMessage());
         assertEquals(1, drive.sent.size());
     }
 
@@ -202,7 +203,8 @@ class DriveSaveFileClientTest {
 
         SyncException e = assertThrows(SyncException.class, () -> drive.client().uploadSaveFile(SAVE_FILE));
 
-        assertEquals("Found multiple dotfiles files on Drive, merge or delete the extra one", e.getMessage());
+        assertEquals("Found more than one save file in the dotfiles folder on Google Drive, merge them or delete the "
+                + "extra one", e.getMessage());
         assertEquals(2, drive.sent.size());
     }
 
@@ -224,7 +226,7 @@ class DriveSaveFileClientTest {
 
         SyncException e = assertThrows(SyncException.class, () -> drive.client().uploadSaveFile(SAVE_FILE));
 
-        assertTrue(e.getMessage().contains("left out the saved file's ID"), e.getMessage());
+        assertTrue(e.getMessage().contains("left out the save file's ID"), e.getMessage());
         assertEquals(2, drive.sent.size());
     }
 
@@ -355,7 +357,7 @@ class DriveSaveFileClientTest {
 
         SyncException e = assertThrows(SyncException.class, () -> drive.client().download());
 
-        assertEquals("Saved file on Drive does not have a checksum", e.getMessage());
+        assertEquals("Google Drive left out the save file's checksum. Try again", e.getMessage());
         assertEquals(2, drive.sent.size());
     }
 
@@ -410,7 +412,8 @@ class DriveSaveFileClientTest {
 
         SyncException e = assertThrows(SyncException.class, () -> drive.client().trashSaveFile());
 
-        assertEquals("Found multiple dotfiles files on Drive, merge or delete the extra one", e.getMessage());
+        assertEquals("Found more than one save file in the dotfiles folder on Google Drive, merge them or delete the "
+                + "extra one", e.getMessage());
         assertEquals(2, drive.sent.size());
     }
 

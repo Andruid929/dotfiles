@@ -571,7 +571,7 @@ class UndoOperationTest {
 
         SyncException e = assertThrows(SyncException.class, () -> undo.prepare(local));
 
-        assertEquals("The backup of the last pull is missing, so there's nothing to put back", e.getMessage());
+        assertEquals("The backup of the last pull is missing, so nothing was undone", e.getMessage());
         assertUnchanged(before, everything());
     }
 

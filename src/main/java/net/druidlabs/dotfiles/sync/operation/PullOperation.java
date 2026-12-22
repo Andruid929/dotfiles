@@ -342,7 +342,7 @@ public final class PullOperation {
         } catch (IOException e) {
             String couldNot = "Couldn't save the dotfiles from " + syncProvider.getName();
 
-            String unchanged = ", so the broken save file is unchanged. A copy of it was kept as " + copy;
+            String unchanged = ", so the broken save file is unchanged. A copy of it was kept as '" + copy + "'";
 
             String message = ExceptionUtil.withReason(e, couldNot, unchanged);
 
@@ -360,7 +360,7 @@ public final class PullOperation {
                     + " were saved on this machine, but the sync record couldn't be saved";
 
             String pullAgain = ". Pull again before changing any dotfiles to record it. The broken save file was "
-                    + "kept as " + copy;
+                    + "kept as '" + copy + "'";
 
             String message = ExceptionUtil.withReason(e, saved, pullAgain);
 

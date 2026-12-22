@@ -88,8 +88,8 @@ public final class StatusCommand extends SyncCommand {
 
                 notifyAndLogFailure(toLog);
 
-                UserNotification.notifyFailure("Use 'dotfiles logout --force' to delete the stored login, then log in again with "
-                        + "'dotfiles login'");
+                UserNotification.notifyFailure("Use 'dotfiles logout --force' to delete the stored login, then log in "
+                        + "again with 'dotfiles login'");
 
                 evaluateExitCode(ExitCode.SOFTWARE);
             }

@@ -226,7 +226,7 @@ public final class PullCommand extends SyncOperationCommand {
             return reportSyncFailure("pull", e);
         }
 
-        notifyAndLog("Replaced the broken save file with the {} from {}. The broken file was kept as {}",
+        notifyAndLog("Replaced the broken save file with the {} from {}. The broken file was kept as '{}'",
                 SyncMessages.countOf(remoteDotfiles.size()), providerName, copy);
 
         return ExitCode.OK;

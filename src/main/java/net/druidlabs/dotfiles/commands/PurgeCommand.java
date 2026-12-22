@@ -55,7 +55,7 @@ public final class PurgeCommand extends CommandAction {
         if (purgeAll) {
             if (!confirm(interpolate("This will delete everything in the app folder '{}', are you sure?",
                     FilePaths.APP_FOLDER_DIR))) {
-                UserNotification.notify("Purge cancelled");
+                UserNotification.notify("Purge cancelled, nothing was deleted");
 
                 return ExitCode.OK;
             }
@@ -104,7 +104,7 @@ public final class PurgeCommand extends CommandAction {
         UserNotification.notify("");
 
         if (!confirm("Are you sure?")) {
-            UserNotification.notify("Purge cancelled");
+            UserNotification.notify("Purge cancelled, nothing was deleted");
 
             return ExitCode.OK;
         }

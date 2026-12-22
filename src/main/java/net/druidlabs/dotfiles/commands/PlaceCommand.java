@@ -55,7 +55,7 @@ public final class PlaceCommand extends CommandAction {
         boolean folderMissing = folder != null && Files.notExists(folder);
 
         if (folderMissing && !createMissingDir) {
-            UserNotification.notifyFailure("The folder '{}' doesn't exist, add '-c' to create it", folder);
+            UserNotification.notifyFailure("The folder '{}' doesn't exist, add -c to create it", folder);
 
             return ExitCode.USAGE;
         }
@@ -65,10 +65,10 @@ public final class PlaceCommand extends CommandAction {
                     dotfile.getFilename(), filePath);
 
             if (pathOverride == null) {
-                UserNotification.notifyFailure("Use '-p' to place it somewhere else");
+                UserNotification.notifyFailure("Use -p to place it somewhere else");
 
             } else {
-                UserNotification.notifyFailure("Give '-p' the path of the file to place it under another name");
+                UserNotification.notifyFailure("Give -p the path of the file to place it under another name");
             }
 
             return ExitCode.USAGE;
@@ -83,20 +83,20 @@ public final class PlaceCommand extends CommandAction {
                     filePath);
 
         } else if (folderMissing) {
-            question = interpolate("I am about to create {} in '{}', along with any missing folders, continue?",
+            question = interpolate("I am about to create '{}' in '{}', along with any missing folders, continue?",
                     filePath.getFileName(), folder);
 
         } else {
-            question = interpolate("I am about to create {} in '{}', continue?", filePath.getFileName(), folder);
+            question = interpolate("I am about to create '{}' in '{}', continue?", filePath.getFileName(), folder);
         }
 
         if (!confirm(question)) {
-            UserNotification.notify("Place operation cancelled");
+            UserNotification.notify("Place cancelled, nothing was written");
 
             // Only when it was the saved file being overwritten, since that's the file 'update' reads
             if (overwriting && pathOverride == null) {
-                UserNotification.notify("Hint: Run 'dotfiles update {}' to update the contents of this file " +
-                        "and then you can safely overwrite", dotfile.getKey());
+                UserNotification.notify("Use 'dotfiles update {}' to save that file's contents first, then you can "
+                        + "safely overwrite it", dotfile.getKey());
             }
 
             return ExitCode.OK;

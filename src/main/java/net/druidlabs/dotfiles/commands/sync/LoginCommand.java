@@ -36,7 +36,8 @@ public final class LoginCommand extends SyncCommand {
     @Override
     public Integer call() {
         if (replaceCredentials && credentialsPath == null) {
-            UserNotification.notifyFailure("Failed to log in. --force only applies with --credentials, to replace a credentials file already in place");
+            UserNotification.notifyFailure("Failed to log in. --force only applies with --credentials, to replace a "
+                    + "credentials file already in place");
 
             return ExitCode.USAGE;
         }

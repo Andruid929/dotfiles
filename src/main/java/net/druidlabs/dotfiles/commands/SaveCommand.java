@@ -28,7 +28,7 @@ public final class SaveCommand extends CommandAction {
     @Override
     public Integer call() {
         if (filePath.isBlank()) {
-            UserNotification.notifyFailure("Use the '-f' flag to direct me to the file I should read");
+            UserNotification.notifyFailure("Use the -f flag to direct me to the file I should read");
 
             return ExitCode.USAGE;
         }
@@ -82,9 +82,8 @@ public final class SaveCommand extends CommandAction {
             notifyAndLog("Successfully added new file with key '{}'", dotfile.getKey());
 
         } catch (BlankValueException e) {
+            //A user mistake, so it isn't logged, as update doesn't log it either
             UserNotification.notifyFailure("You left something blank: {}", e.getMessage());
-
-            LOGGER.error("Error adding dotfile: ", e);
 
             return ExitCode.USAGE;
         }

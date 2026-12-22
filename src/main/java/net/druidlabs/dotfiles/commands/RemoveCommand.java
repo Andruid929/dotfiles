@@ -31,7 +31,7 @@ public final class RemoveCommand extends CommandAction {
         UserNotification.notify("I hope it goes without saying that there's no Ctrl+Z for this operation");
 
         if (!confirm("Are you sure?")) {
-            UserNotification.notify("Remove operation cancelled");
+            UserNotification.notify("Remove cancelled, nothing was changed");
 
             return ExitCode.OK;
         }

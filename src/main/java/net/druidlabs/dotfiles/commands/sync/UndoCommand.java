@@ -189,11 +189,11 @@ public final class UndoCommand extends SyncCommand {
         String backupPath = new BackupStore().pathFor(backupHash).toString();
 
         if (undo.operation() == SyncOperation.PULL) {
-            return List.of("The dotfiles from before the pull are kept in " + backupPath,
-                    "To put them back anyway, copy that file over " + FilePaths.SAVE_FILE);
+            return List.of("The dotfiles from before the pull are kept in '" + backupPath + "'",
+                    "To put them back anyway, copy that file over '" + FilePaths.SAVE_FILE + "'");
         }
 
-        return List.of(interpolate("The dotfiles from before the push are kept in {}", backupPath));
+        return List.of(interpolate("The dotfiles from before the push are kept in '{}'", backupPath));
     }
 
     /**

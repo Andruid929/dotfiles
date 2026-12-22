@@ -396,7 +396,7 @@ class PullRestoreTest {
                 () -> failingPull.executeRestore(failingPull.prepareRestore()));
 
         assertEquals("Couldn't save the dotfiles from Google Drive because access has been denied, so the broken save "
-                + "file is unchanged. A copy of it was kept as " + appFolder.resolve(COPY_NAME), e.getMessage());
+                + "file is unchanged. A copy of it was kept as '" + appFolder.resolve(COPY_NAME) + "'", e.getMessage());
 
         assertEquals(HAND_EDITED, Files.readString(filesPath));
         assertArrayEquals(syncBefore, Files.readAllBytes(syncFile));
@@ -447,7 +447,7 @@ class PullRestoreTest {
 
             assertEquals("The dotfiles from Google Drive were saved on this machine, but the sync record couldn't be "
                     + "saved because access has been denied. Pull again before changing any dotfiles to record it. "
-                    + "The broken save file was kept as " + appFolder.resolve(COPY_NAME), e.getMessage());
+                    + "The broken save file was kept as '" + appFolder.resolve(COPY_NAME) + "'", e.getMessage());
         } finally {
             unlockFolder(appFolder);
         }

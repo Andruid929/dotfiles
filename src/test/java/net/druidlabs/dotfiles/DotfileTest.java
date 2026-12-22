@@ -1,6 +1,7 @@
 package net.druidlabs.dotfiles;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -141,13 +142,20 @@ class DotfileTest {
         assertNotEquals(dotfile1.hashCode(), dotfile3.hashCode());
     }
 
+    /**
+     * A saved {@code .netrc}: a log line that printed the dotfile would otherwise put the password in the log.
+     */
     @Test
-    void toString_shouldContainRelevantInfo() {
-        Dotfile dotfile = new Dotfile("mykey", "mycontent", "/mypath", "myfile.txt");
+    void toString_shouldNameTheDotfileButLeaveItsContentsOut() {
+        String contents = "machine api.example.com login me password s3cr3t-t0ken\n";
+        Dotfile dotfile = new Dotfile("netrc", contents, "~", ".netrc");
+
         String toString = dotfile.toString();
-        assertTrue(toString.contains("mykey"));
-        assertTrue(toString.contains("mycontent"));
-        assertTrue(toString.contains("myfile.txt"));
+
+        assertTrue(toString.contains("netrc"));
+        assertTrue(toString.contains(".netrc"));
+        assertTrue(toString.contains(contents.length() + " characters"));
+        assertFalse(toString.contains("s3cr3t-t0ken"), toString);
     }
 
     @Test

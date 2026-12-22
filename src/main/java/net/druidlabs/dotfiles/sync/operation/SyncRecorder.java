@@ -208,7 +208,7 @@ final class SyncRecorder {
             backupStore.delete(hash);
 
         } catch (IOException e) {
-            logger.error("Failed to delete the backup {}", hash, e);
+            logger.warn("Failed to delete the backup {}", hash, e);
         }
     }
 

@@ -42,8 +42,6 @@ import picocli.CommandLine.Option;
  * a missing provider or credentials file, or a fetch the user has to fix (an expired login, a broken save file),
  * otherwise {@code OK}, including when simply logged out, and whatever state the two sides are in. Only the faults
  * and a failed fetch are logged.
- * <p>
- * Hidden from {@code -h} until sync is released, but still usable.
  */
 @Command(name = "status", description = "Check the sync setup, and how this machine's dotfiles stand")
 public final class StatusCommand extends SyncCommand {

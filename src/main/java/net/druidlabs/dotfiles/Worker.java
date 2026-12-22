@@ -283,7 +283,10 @@ public final class Worker {
     }
 
     /**
-     * Stops {@link #dismiss()} from saving dotfiles and configs, for when their files have just been deleted.
+     * Stops {@link #dismiss()} from saving dotfiles and configs, for when what's in memory mustn't be written:
+     * {@code purge} just deleted their files, {@code pull} and {@code undo} write {@code .files} themselves, a broken
+     * {@code .files} mustn't be replaced by an empty set, and a command that crashed left a state that can't be
+     * trusted.
      */
     public static void disableSaving() {
         savingEnabled = false;

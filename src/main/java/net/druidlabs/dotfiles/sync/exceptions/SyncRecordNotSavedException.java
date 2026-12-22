@@ -1,12 +1,12 @@
 package net.druidlabs.dotfiles.sync.exceptions;
 
 /**
- * Thrown when a push got as far as recording what it did, but the sync record ({@code .sync}) couldn't be written. The
- * old record is kept, so it still describes the sync before, and nothing is left inconsistent: pushing again before
- * changing anything finds both sides matching and records it. The message says whether anything was uploaded.
+ * Thrown when a push, a pull, a broken save file's restore or an undo got as far as recording what it did, but the
+ * sync record ({@code .sync}) couldn't be written. The old record is kept, so nothing is left inconsistent: running
+ * the same command again before changing anything finds the work already done and records it. The message says what
+ * was already uploaded, saved or put back, and what to run.
  * <p>
- * Commands exit {@code SOFTWARE} for it, as for other {@link SyncException}s, since the failure is on this machine. Its
- * own type lets the command word it differently.
+ * Commands exit {@code SOFTWARE} for it, as for other {@link SyncException}s, since the failure is on this machine.
  */
 public class SyncRecordNotSavedException extends SyncException {
 

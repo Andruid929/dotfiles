@@ -50,8 +50,6 @@ import picocli.CommandLine.ExitCode;
  * <p>
  * Undoing a pull writes the save file itself, so saving is turned off before it runs; otherwise
  * {@link Worker#dismiss()} would write the dotfiles loaded at startup back over the ones put back.
- * <p>
- * Hidden from {@code -h} until sync is released, but still usable.
  */
 @Command(name = "undo", description = "Undo the last push or pull")
 public final class UndoCommand extends SyncCommand {

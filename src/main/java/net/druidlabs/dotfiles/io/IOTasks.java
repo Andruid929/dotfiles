@@ -42,8 +42,8 @@ import java.util.stream.Stream;
 import net.druidlabs.dotfiles.constants.Names;
 
 /**
- * Utility class for general input/output operations.
- * Handles creation and deletion of application folders and files.
+ * Utility class for the app's file operations: creating and deleting its folders and files, saving a file atomically,
+ * reading the end of the log and listing the copies a broken save file's restore keeps.
  */
 public final class IOTasks {
 

@@ -35,7 +35,7 @@ import picocli.CommandLine.RunLast;
 
 /**
  * The main entry point for the Dotfiles application.
- * This class handles command-line argument parsing using picocli and initializes the application worker.
+ * This class handles command-line argument parsing using picocli and initialises the application worker.
  */
 @Command(
         name = "dotfiles",

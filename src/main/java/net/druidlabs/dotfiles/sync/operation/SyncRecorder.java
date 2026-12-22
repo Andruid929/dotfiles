@@ -22,8 +22,9 @@ import net.druidlabs.dotfiles.sync.state.SyncSnapshot;
 import net.druidlabs.dotfiles.util.ExceptionUtil;
 
 /**
- * The {@code .sync} and backup handling push and pull share: reading the record of the last sync, writing a new one,
- * recording that both sides already match, writing a backup and deleting one nothing refers to any more.
+ * The {@code .sync} and backup handling push, pull, undo and {@code status} share: reading the record of the last sync,
+ * writing a new one, recording that both sides already match, writing a backup and deleting one nothing refers to any
+ * more.
  * <p>
  * The rule for backups lives here ({@link #replace}, {@link #deleteBackupUnless}): a backup is deleted only once the
  * {@code .sync} on disk no longer names it, so {@code .sync} is always true and its undo record always names a backup

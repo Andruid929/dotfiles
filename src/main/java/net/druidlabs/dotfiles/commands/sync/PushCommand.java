@@ -34,8 +34,6 @@ import picocli.CommandLine.Option;
  * names {@code push --force} and {@code pull}, changes nothing and exits {@code USAGE}. With {@code --force} it's
  * reported and pushed anyway. It never prompts. Failures are reported by {@link #reportSyncFailure}. It never changes
  * the local dotfiles.
- * <p>
- * Hidden from {@code -h} until sync is released, but still usable.
  */
 @Command(name = "push", description = "Push locally saved dotfiles to the sync provider")
 public final class PushCommand extends SyncOperationCommand {

@@ -48,7 +48,7 @@ public final class PreparedPush {
 
     /**
      * @return how this machine's dotfiles, the remote copy and the last sync compare, which decides whether the push
-     * uploads, has nothing to do or needs the user to choose.
+     * uploads, has nothing to do or is a conflict.
      */
     public @NotNull SyncState getSyncState() {
         return comparison.syncState();
@@ -56,7 +56,7 @@ public final class PreparedPush {
 
     /**
      * @return which dotfiles are only on this machine, only on the remote, or on both but different, to show the user
-     * before they choose.
+     * when a conflict is refused.
      */
     public @NotNull SyncDifferences getDifferences() {
         return comparison.differences();

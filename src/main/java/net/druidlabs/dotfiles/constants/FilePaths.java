@@ -14,12 +14,13 @@ import java.nio.file.Path;
 import io.github.andruid929.leutils.wora.PathFinder;
 
 /**
- * Defines default file names and paths used by the application for storage and logging.
+ * Defines the paths of the app's folders and files, from the names in {@link Names}.
  */
 public final class FilePaths {
 
     /**
-     * The app's folder in the user's Documents folder, holding the save, log and config files.
+     * The app's folder in the user's Documents folder, holding the save, log and config files, the sync snapshot and
+     * the backups.
      */
     public static final Path APP_FOLDER_DIR = PathFinder.getDocumentsFolder().resolve(APP_NAME);
 
@@ -49,7 +50,8 @@ public final class FilePaths {
     public static final Path CONFIG_FILE = APP_FOLDER_DIR.resolve(CONFIG_FILENAME);
 
     /**
-     * The sync snapshot file, which push and pull write once they go through.
+     * The sync snapshot file, which push and pull write once they go through, and undo and a broken save file's restore
+     * write too.
      */
     public static final Path SYNC_SNAPSHOT_FILE = APP_FOLDER_DIR.resolve(SYNC_SNAPSHOT_FILENAME);
 

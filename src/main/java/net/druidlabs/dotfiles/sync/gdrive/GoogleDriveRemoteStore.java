@@ -94,7 +94,7 @@ public final class GoogleDriveRemoteStore implements RemoteStore {
     private final List<String> unloggedErrors = new ArrayList<>();
 
     /**
-     * Built by the first {@link #login()} and reused after that.
+     * Built on first use, by {@link #login()} or {@link #getDriveService()}, and reused after that.
      */
     private GoogleAuthorizationCodeFlow authFlow;
 
@@ -275,7 +275,8 @@ public final class GoogleDriveRemoteStore implements RemoteStore {
         } catch (IOException e) {
             String errorMessage = ExceptionUtil.withReason(e, "The stored login could not be read");
 
-            String message = interpolate("{}. Use 'dotfiles logout --force' to delete it, then log in again", errorMessage);
+            String message = interpolate("{}. Use 'dotfiles logout --force' to delete it, then log in again",
+                    errorMessage);
 
             throw new SyncException(message, e);
         }

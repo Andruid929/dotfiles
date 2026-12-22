@@ -22,8 +22,8 @@ import picocli.CommandLine.ExitCode;
 import picocli.CommandLine.Option;
 
 /**
- * Command to delete application data, such as save files and log files.
- * Provides options to exclude either the log file or the save file from deletion.
+ * Command to delete application data: the save file with its sync snapshot, backups and broken copies, and the log.
+ * {@code -l} and {@code -s} keep the log or the save file, and {@code --all} deletes everything in the app folder.
  */
 @Command(name = "purge", description = "Delete this program's save and log files or exclude either")
 public final class PurgeCommand extends CommandAction {

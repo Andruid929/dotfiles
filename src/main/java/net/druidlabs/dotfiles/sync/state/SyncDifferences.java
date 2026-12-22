@@ -15,12 +15,12 @@ import java.util.stream.Collectors;
 import net.druidlabs.dotfiles.Dotfile;
 
 /**
- * Which dotfiles differ between this machine and the remote copy, by key, so a conflict prompt can show what choosing
+ * Which dotfiles differ between this machine and the remote copy, by key, so a refused conflict can show what forcing
  * one side would lose. It reads nothing and knows nothing about providers.
  * <p>
  * Two dotfiles with the same key differ when their contents, folder or filename do. These are the fields that, with
  * the key, make up the canonical form the hashes are taken from, so the differences are empty exactly when both sides
- * hash the same, and a prompt can never show no differences for a conflict. The folder is compared in its short form
+ * hash the same, and a refused conflict can never show no differences. The folder is compared in its short form
  * ({@code ~/} for the home folder, always {@code /}), which is the form the hash is taken from.
  * <p>
  * The only way to get one is {@link #of(Set, Set)}, so every instance comes from a real comparison: each list is

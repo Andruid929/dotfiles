@@ -20,9 +20,9 @@ import net.druidlabs.dotfiles.sync.exceptions.SyncException;
  * Implementations only move the file to and from the remote and manage their own credentials,
  * comparing and resolving the two sides is left to the caller.
  * <p>
- * Only {@link #login()} may start an interactive authentication flow. {@link #fetch()} and {@link #upload(String)}
- * must fail with a {@link SyncAuthenticationException} when no usable credential is stored, rather than prompting
- * the user.
+ * Only {@link #login()} may start an interactive authentication flow. {@link #fetch()}, {@link #upload(String)} and
+ * {@link #trash()} must fail with a {@link SyncAuthenticationException} when no usable credential is stored, rather
+ * than prompting the user.
  */
 public interface RemoteStore {
 
@@ -33,8 +33,8 @@ public interface RemoteStore {
 
     /**
      * Deletes the stored credential from {@link #tokensPath()} without revoking it with the remote first, so a copy
-     * made before deletion would still work. Meant for {@code logout --force} when the remote can't be reached, and
-     * for cleaning up after a provider switch. The client credentials in {@link #secureFilesPath()} are kept.
+     * made before deletion would still work. Meant for {@code logout --force}, when the remote can't be reached or
+     * the stored credential can't be read. The client credentials in {@link #secureFilesPath()} are kept.
      * Does nothing if no credential is stored.
      *
      * @throws IOException if the credential folder exists but could not be deleted.

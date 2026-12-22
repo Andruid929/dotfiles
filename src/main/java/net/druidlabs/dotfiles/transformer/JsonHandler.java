@@ -37,11 +37,12 @@ public final class JsonHandler {
     };
 
     /**
-     * The shared mapper: compact output (on one line), dates as ISO strings rather than timestamps, unknown
-     * properties ignored, anything after the JSON value rejected (so a file with junk left after it, such as the end
-     * of a longer earlier version, reads as corrupt), and the source left out of parse error locations. The JSON
-     * can hold secrets (a saved {@code .netrc}), and a logged parse error would otherwise quote it; the line and
-     * column stay, which is what someone fixing a hand edit needs (see {@link #describeParseFailure}).
+     * The shared mapper: compact output (on one line), dates as ISO strings rather than timestamps, unknown properties
+     * ignored, anything after the JSON value rejected (so a file with junk left after it, such as the end of a longer
+     * earlier version, reads as corrupt), and the source left out of parse error locations. The JSON can hold secrets
+     * (a saved {@code .netrc}), and a logged parse error would otherwise quote it; the line and column stay, which is
+     * what someone fixing a hand edit needs (see
+     * {@link net.druidlabs.dotfiles.util.ExceptionUtil#describeParseFailure}).
      */
     private static final JsonMapper mapper;
 

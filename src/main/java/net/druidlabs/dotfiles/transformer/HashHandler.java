@@ -15,7 +15,9 @@ import net.druidlabs.dotfiles.Dotfile;
 import net.druidlabs.dotfiles.exceptions.BlankValueException;
 
 /**
- * Hashes dotfiles for sync, which compares hashes rather than contents to tell whether either side changed.
+ * Hashes dotfiles in their canonical form: for sync, which compares hashes rather than contents to tell whether either
+ * side changed, for {@code BackupStore}'s file names, and for the fingerprint that tells whether {@code .files} needs
+ * saving.
  */
 public final class HashHandler {
 

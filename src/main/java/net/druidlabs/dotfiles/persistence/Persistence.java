@@ -26,7 +26,9 @@ public interface Persistence {
      * Saves the given dotfiles, replacing whatever was previously saved.
      *
      * @param setOfDotfiles the dotfiles to save.
-     * @throws IOException if the save file could not be written.
+     * @throws IOException if the save file could not be written, including an
+     *                     {@link java.nio.file.AccessDeniedException} when it exists but is read-only, which is refused
+     *                     before anything is written and which {@code Worker} reports with the fix.
      */
     void save(Set<Dotfile> setOfDotfiles) throws IOException;
 

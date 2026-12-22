@@ -17,7 +17,7 @@ import picocli.CommandLine.ExitCode;
  * Displays a table with index, key, and the original file path for each entry, one row per dotfile, sorted by key. The
  * key column is as wide as the longest key, so the paths line up however long the keys are.
  */
-@Command(name = "list", description = "List all saved files")
+@Command(name = "list", description = "List every saved dotfile")
 public final class ListCommand extends CommandAction {
 
     @Override

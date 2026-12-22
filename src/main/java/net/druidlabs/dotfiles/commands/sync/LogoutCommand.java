@@ -23,7 +23,7 @@ import picocli.CommandLine.Option;
  * active online. Never prompts. Failures are reported through {@link #reportSyncFailure}, so no provider set exits
  * {@code USAGE}, since that is for the user to fix.
  */
-@Command(name = "logout", description = "Revoke access to the sync provider")
+@Command(name = "logout", description = "Revoke dotfiles' access and forget the login")
 public final class LogoutCommand extends SyncCommand {
 
     /**

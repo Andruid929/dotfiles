@@ -15,7 +15,7 @@ import picocli.CommandLine.Option;
  * Command to save a new configuration file into the dotfiles manager.
  * Reads the content of the specified file and stores it with a unique key.
  */
-@Command(name = "save", description = "Save new config")
+@Command(name = "save", description = "Save a file under a new key")
 public final class SaveCommand extends CommandAction {
 
     /**

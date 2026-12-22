@@ -16,7 +16,7 @@ import picocli.CommandLine.Spec;
 /**
  * Command to locate and optionally read the application log file.
  */
-@Command(name = "log", description = "Locate the log file")
+@Command(name = "log", description = "Show where the log file is, or read its end with -r")
 public final class LogCommand extends CommandAction {
 
     /**

@@ -15,7 +15,7 @@ import picocli.CommandLine.Parameters;
  * Command to view the details and content of a saved dotfile.
  * Displays the key, file path, and the full content of the dotfile.
  */
-@Command(name = "view", description = "View details about a saved file")
+@Command(name = "view", description = "Show where a dotfile belongs and what's in it")
 public final class ViewCommand extends CommandAction {
 
     /**

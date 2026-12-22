@@ -25,7 +25,7 @@ import picocli.CommandLine.Option;
  * Command to delete application data: the save file with its sync snapshot, backups and broken copies, and the log.
  * {@code -l} and {@code -s} keep the log or the save file, and {@code --all} deletes everything in the app folder.
  */
-@Command(name = "purge", description = "Delete this program's save and log files or exclude either")
+@Command(name = "purge", description = "Delete dotfiles' save and log files")
 public final class PurgeCommand extends CommandAction {
 
     /**

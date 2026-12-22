@@ -19,7 +19,7 @@ import picocli.CommandLine.Parameters;
  * Command to update an existing dotfile entry.
  * Can be used to change the key, file path, or refresh the stored content from the disk.
  */
-@Command(name = "update", description = "Update a saved file")
+@Command(name = "update", description = "Re-read a dotfile's file, rename it or change where it belongs")
 public final class UpdateCommand extends CommandAction {
 
     /**

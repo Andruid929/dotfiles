@@ -25,7 +25,7 @@ import picocli.CommandLine.Option;
  * Command to view and change the application's configs.
  * With no flags, lists every config; otherwise resets or sets a single one.
  */
-@Command(name = "config", description = "Set and view configs")
+@Command(name = "config", description = "List, set or reset dotfiles' settings")
 public final class ConfigCommand extends CommandAction {
 
     /**

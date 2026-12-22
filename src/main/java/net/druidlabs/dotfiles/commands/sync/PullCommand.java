@@ -50,7 +50,7 @@ import picocli.CommandLine.Option;
  * with the remote dotfiles, keeping it as {@code .files.broken-<time>}. With no remote dotfiles to restore from it
  * refuses even then, since replacing a broken file with none only loses what's still in it.
  */
-@Command(name = "pull", description = "Pull dotfiles from the sync provider")
+@Command(name = "pull", description = "Replace this machine's dotfiles with the sync provider's")
 public final class PullCommand extends SyncOperationCommand {
 
     /**

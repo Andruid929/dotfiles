@@ -19,7 +19,7 @@ import picocli.CommandLine.Parameters;
  * Command to restore a dotfile from the internal storage to its original or an overridden location.
  * Includes a confirmation step before overwriting existing files.
  */
-@Command(name = "place", description = "Place the file at the location saved")
+@Command(name = "place", description = "Write a dotfile back to disk")
 public final class PlaceCommand extends CommandAction {
 
     /**

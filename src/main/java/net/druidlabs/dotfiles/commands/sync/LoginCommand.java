@@ -23,7 +23,7 @@ import picocli.CommandLine.Option;
  * set, missing client credentials or a file that can't be imported. A failed login is reported through
  * {@link #reportSyncFailure}, as the other sync commands' failures are.
  */
-@Command(name = "login", description = "Authorise this app to the set sync provider")
+@Command(name = "login", description = "Log in to the sync provider in your browser")
 public final class LoginCommand extends SyncCommand {
 
     /**

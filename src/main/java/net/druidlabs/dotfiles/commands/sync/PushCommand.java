@@ -35,7 +35,7 @@ import picocli.CommandLine.Option;
  * reported and pushed anyway. It never prompts. Failures are reported by {@link #reportSyncFailure}. It never changes
  * the local dotfiles.
  */
-@Command(name = "push", description = "Push locally saved dotfiles to the sync provider")
+@Command(name = "push", description = "Upload this machine's dotfiles to the sync provider")
 public final class PushCommand extends SyncOperationCommand {
 
     /**

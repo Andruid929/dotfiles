@@ -1,5 +1,8 @@
 package net.druidlabs.dotfiles.sync.exceptions;
 
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
 import net.druidlabs.dotfiles.sync.RemoteStore;
 
 /**
@@ -9,17 +12,17 @@ import net.druidlabs.dotfiles.sync.RemoteStore;
 public class SyncAuthenticationException extends SyncException {
 
     /**
-     * @param s the message to show the user.
+     * @param message the message to show the user.
      */
-    public SyncAuthenticationException(String s) {
-        super(s);
+    public SyncAuthenticationException(@NotNull String message) {
+        super(message);
     }
 
     /**
      * @param message the message to show the user.
      * @param cause   the underlying failure, for the log file.
      */
-    public SyncAuthenticationException(String message, Throwable cause) {
+    public SyncAuthenticationException(@NotNull String message, @Nullable Throwable cause) {
         super(message, cause);
     }
 }

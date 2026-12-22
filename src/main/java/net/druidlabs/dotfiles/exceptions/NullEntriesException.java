@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 /**
- * Exception thrown when an entry in a save file is {@code null} rather than a dotfile, as a hand edit or another tool
+ * Thrown when an entry in a save file is {@code null} rather than a dotfile, as a hand edit or another tool
  * can leave it. It's found after parsing, so Jackson gives no position, and the message names the entries by number
  * instead, counting from 1.
  */

@@ -73,7 +73,7 @@ public final class SyncDifferences {
                                               @NotNull Set<Dotfile> remoteDotfiles) {
         //noinspection ConstantValue
         if (localDotfiles == null || remoteDotfiles == null) {
-            throw new IllegalArgumentException("Both sides' dotfiles are needed to compare them");
+            throw new IllegalArgumentException("Both sides' dotfiles are required to compare them");
         }
 
         Map<String, Dotfile> remoteByKey = remoteDotfiles.stream()

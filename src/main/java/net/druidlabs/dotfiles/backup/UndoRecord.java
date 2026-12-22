@@ -37,12 +37,13 @@ public record UndoRecord(@NotNull SyncOperation operation, @NotNull Instant perf
         //Jackson passes null for a missing field, whatever the components declare
         //noinspection ConstantValue
         if (operation == null) {
-            throw new IllegalArgumentException("Undo record has no operation");
+            throw new IllegalArgumentException("An undo record's operation is required");
         }
 
+        //Jackson passes null for a missing field, whatever the components declare
         //noinspection ConstantValue
         if (performedAt == null) {
-            throw new IllegalArgumentException("Undo record has no time");
+            throw new IllegalArgumentException("An undo record's time is required");
         }
 
         if (previousSyncHash != null) {

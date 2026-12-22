@@ -2,6 +2,7 @@ package net.druidlabs.dotfiles.sync.operation;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 
+import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
@@ -89,6 +90,7 @@ public final class SyncStatusCheck {
      * @throws IllegalArgumentException if {@code localDotfiles} is {@code null}.
      * @throws JsonProcessingException  if the local dotfiles can't be serialised to be hashed.
      */
+    @Contract("_ -> new")
     public @NotNull LocalSyncStatus local(@NotNull Set<Dotfile> localDotfiles) throws JsonProcessingException {
         //noinspection ConstantValue
         if (localDotfiles == null) {
@@ -137,6 +139,7 @@ public final class SyncStatusCheck {
      *                                   never includes the file's contents, which may hold secrets.
      * @throws SyncException             if the save file can't be fetched, such as when offline or logged out.
      */
+    @Contract("_ -> new")
     public @NotNull RemoteSyncStatus remote(@NotNull Set<Dotfile> localDotfiles) throws JsonProcessingException,
             SyncException {
         //noinspection ConstantValue

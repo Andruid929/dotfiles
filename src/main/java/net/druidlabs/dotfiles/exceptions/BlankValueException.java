@@ -1,15 +1,17 @@
 package net.druidlabs.dotfiles.exceptions;
 
+import org.jetbrains.annotations.NotNull;
+
 /**
- * Exception thrown when a required value (e.g., key or file content) is blank.
+ * Thrown when a required value, such as a key or a file's contents, is missing or blank.
  */
 public class BlankValueException extends IllegalArgumentException {
 
     /**
-     * @param s a message naming the value that was blank.
+     * @param message a message naming the value that was missing or blank.
      */
-    public BlankValueException(String s) {
-        super(s);
+    public BlankValueException(@NotNull String message) {
+        super(message);
     }
 
 }

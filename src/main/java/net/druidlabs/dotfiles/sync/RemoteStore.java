@@ -29,7 +29,7 @@ public interface RemoteStore {
     /**
      * @return the provider this store syncs with.
      */
-    SyncProvider getSyncProvider();
+    @NotNull SyncProvider getSyncProvider();
 
     /**
      * Deletes the stored credential from {@link #tokensPath()} without revoking it with the remote first, so a copy
@@ -47,7 +47,7 @@ public interface RemoteStore {
      * @return the folder holding the credential stored by {@link #login()}, inside {@link #secureFilesPath()}.
      * This is the only folder that {@link #logout()} and {@link #discardLocalCredential()} delete.
      */
-    default Path tokensPath() {
+    default @NotNull Path tokensPath() {
         return secureFilesPath().resolve("tokens");
     }
 
@@ -55,7 +55,7 @@ public interface RemoteStore {
      * @return this provider's folder in {@link FilePaths#SYNC_SECURE_DIR}, holding its client credentials and the
      * {@link #tokensPath()} folder. It is restricted to the current user and never deleted by the app.
      */
-    default Path secureFilesPath() {
+    default @NotNull Path secureFilesPath() {
         return FilePaths.SYNC_SECURE_DIR.resolve(getSyncProvider().getId());
     }
 
@@ -79,7 +79,7 @@ public interface RemoteStore {
      *
      * @param source  the downloaded file, or a folder holding exactly one file the provider recognises.
      * @param replace whether a different credentials file already in place may be overwritten, which can't be undone.
-     * @return what was done, for the command to report. Never {@code null}.
+     * @return what was done, for the command to report.
      * @throws CredentialImportException if {@code source} can't be used, for a reason the user can fix.
      * @throws SyncException             if the credentials file in place could not be read or written.
      */
@@ -101,7 +101,7 @@ public interface RemoteStore {
      * @throws RemoteUnreadableException   if the remote file isn't UTF-8 text.
      * @throws SyncException               if the remote could not be reached or rejected the request.
      */
-    Optional<FetchResult> fetch() throws SyncException;
+    @NotNull Optional<FetchResult> fetch() throws SyncException;
 
     /**
      * Uploads the given contents, replacing the remote save file.
@@ -145,11 +145,11 @@ public interface RemoteStore {
      * empty {@link #tokensPath()} folder is still deleted. A stored credential that holds no token is deleted without
      * contacting the remote.
      *
-     * @return what was done, for the command to report. Never {@code null}.
+     * @return what was done, for the command to report.
      * @throws SyncException if the credential could not be revoked, for example while offline, or could not be
      *                       deleted after being revoked.
      */
-    LogoutResult logout() throws SyncException;
+    @NotNull LogoutResult logout() throws SyncException;
 
     /**
      * Checks whether a credential stored by {@link #login()} is present locally. The client credentials are not

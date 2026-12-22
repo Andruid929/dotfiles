@@ -308,7 +308,7 @@ public final class GoogleDriveRemoteStore implements RemoteStore {
     }
 
     @Override
-    public SyncProvider getSyncProvider() {
+    public @NotNull SyncProvider getSyncProvider() {
         return SyncProvider.GOOGLE_DRIVE;
     }
 
@@ -433,7 +433,7 @@ public final class GoogleDriveRemoteStore implements RemoteStore {
     }
 
     @Override
-    public LogoutResult logout() throws SyncException {
+    public @NotNull LogoutResult logout() throws SyncException {
         if (Files.notExists(tokensPath())) {
             return LogoutResult.NOT_LOGGED_IN;
         }

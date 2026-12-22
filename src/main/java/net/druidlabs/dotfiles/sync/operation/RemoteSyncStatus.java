@@ -17,19 +17,4 @@ import net.druidlabs.dotfiles.sync.state.SyncState;
  */
 public record RemoteSyncStatus(@NotNull SyncState state, @NotNull SyncDifferences differences, boolean localEmpty,
                                boolean remoteEmpty) {
-
-    /**
-     * @throws IllegalArgumentException if {@code state} or {@code differences} is missing.
-     */
-    public RemoteSyncStatus {
-        //noinspection ConstantValue
-        if (state == null) {
-            throw new IllegalArgumentException("A sync state is required");
-        }
-
-        //noinspection ConstantValue
-        if (differences == null) {
-            throw new IllegalArgumentException("The differences are required");
-        }
-    }
 }

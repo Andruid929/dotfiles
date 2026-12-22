@@ -135,12 +135,12 @@ public final class InMemoryRemoteStore implements RemoteStore {
     }
 
     @Override
-    public SyncProvider getSyncProvider() {
+    public @NotNull SyncProvider getSyncProvider() {
         return SyncProvider.GOOGLE_DRIVE;
     }
 
     @Override
-    public Optional<FetchResult> fetch() throws SyncException {
+    public @NotNull Optional<FetchResult> fetch() throws SyncException {
         fetchCount++;
 
         if (fetchFailure != null) {
@@ -197,7 +197,7 @@ public final class InMemoryRemoteStore implements RemoteStore {
     }
 
     @Override
-    public LogoutResult logout() {
+    public @NotNull LogoutResult logout() {
         throw new UnsupportedOperationException("Syncing must not log out");
     }
 

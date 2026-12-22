@@ -13,15 +13,10 @@ import org.jetbrains.annotations.Nullable;
 public record LocalSyncStatus(@NotNull LocalSyncState state, @Nullable String problem) {
 
     /**
-     * @throws IllegalArgumentException if {@code state} is missing, or {@code problem} is given for any state but
-     *                                  {@link LocalSyncState#UNREADABLE} or missing for it.
+     * @throws IllegalArgumentException if {@code problem} is given for any state but {@link LocalSyncState#UNREADABLE}
+     *                                  or missing for it.
      */
     public LocalSyncStatus {
-        //noinspection ConstantValue
-        if (state == null) {
-            throw new IllegalArgumentException("A local sync state is required");
-        }
-
         if (state == LocalSyncState.UNREADABLE && problem == null) {
             throw new IllegalArgumentException("A problem is required when the sync record can't be read");
         }

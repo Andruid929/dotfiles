@@ -8,7 +8,7 @@ import org.jetbrains.annotations.Nullable;
 import java.io.IOException;
 
 /**
- * Exception thrown when a backup's contents no longer match its name. A backup is named after the hash of exactly what
+ * Thrown when a backup's contents no longer match its name. A backup is named after the hash of exactly what
  * it holds, so any change to the file, even a reformat or a newline an editor added, shows up here, and nothing in it
  * can be trusted to be what was backed up. The message names the backup and never quotes it, since a backup can hold
  * secrets.

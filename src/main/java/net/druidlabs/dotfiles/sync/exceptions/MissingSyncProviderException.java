@@ -1,5 +1,8 @@
 package net.druidlabs.dotfiles.sync.exceptions;
 
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
 import net.druidlabs.dotfiles.config.ConfigOption;
 
 /**
@@ -10,7 +13,7 @@ public class MissingSyncProviderException extends SyncException {
     /**
      * @param message the message to show the user.
      */
-    public MissingSyncProviderException(String message) {
+    public MissingSyncProviderException(@NotNull String message) {
         super(message);
     }
 
@@ -18,7 +21,7 @@ public class MissingSyncProviderException extends SyncException {
      * @param message the message to show the user.
      * @param cause   the underlying failure, for the log file.
      */
-    public MissingSyncProviderException(String message, Throwable cause) {
+    public MissingSyncProviderException(@NotNull String message, @Nullable Throwable cause) {
         super(message, cause);
     }
 }

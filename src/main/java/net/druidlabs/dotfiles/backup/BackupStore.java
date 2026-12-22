@@ -73,7 +73,7 @@ public final class BackupStore {
     public @NotNull String save(@NotNull Set<Dotfile> dotfiles) throws IOException {
         //noinspection ConstantValue
         if (dotfiles == null) {
-            throw new IllegalArgumentException("Dotfiles set required to save backup");
+            throw new IllegalArgumentException("Dotfiles are required to save a backup");
         }
 
         String canonical = JsonHandler.canonicalSerialiseToJsonString(dotfiles);

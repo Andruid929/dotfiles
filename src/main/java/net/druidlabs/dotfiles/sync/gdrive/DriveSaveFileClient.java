@@ -351,7 +351,7 @@ final class DriveSaveFileClient {
      * @param tag      the file's {@code md5Checksum} from the search.
      * @param contents the bytes downloaded.
      */
-    record SaveFileDownload(@NotNull String tag, byte[] contents) {
+    record SaveFileDownload(@NotNull String tag, byte @NotNull [] contents) {
 
         /**
          * @return whether the bytes match the listed checksum. They don't if another machine uploaded between the

@@ -5,7 +5,7 @@ import static io.github.andruid929.leutils.stringutil.StringFormatter.interpolat
 import org.jetbrains.annotations.NotNull;
 
 /**
- * Exception thrown when a whole file holds nothing but {@code null}, which Jackson reads as a {@code null} value
+ * Thrown when a whole file holds nothing but {@code null}, which Jackson reads as a {@code null} value
  * rather than an error, so it would otherwise surface as a {@code NullPointerException}. A hand edit or another tool
  * can leave it in {@code .files}, the remote save file or {@code .sync}. Its message is this program's own, since
  * there's nothing in the file to quote.

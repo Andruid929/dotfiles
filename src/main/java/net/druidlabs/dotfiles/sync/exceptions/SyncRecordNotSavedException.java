@@ -1,5 +1,8 @@
 package net.druidlabs.dotfiles.sync.exceptions;
 
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
 /**
  * Thrown when a push, a pull, a broken save file's restore or an undo got as far as recording what it did, but the
  * sync record ({@code .sync}) couldn't be written. The old record is kept, so nothing is left inconsistent: running
@@ -13,7 +16,7 @@ public class SyncRecordNotSavedException extends SyncException {
     /**
      * @param message the message to show the user.
      */
-    public SyncRecordNotSavedException(String message) {
+    public SyncRecordNotSavedException(@NotNull String message) {
         super(message);
     }
 
@@ -21,7 +24,7 @@ public class SyncRecordNotSavedException extends SyncException {
      * @param message the message to show the user.
      * @param cause   the underlying failure, for the log file.
      */
-    public SyncRecordNotSavedException(String message, Throwable cause) {
+    public SyncRecordNotSavedException(@NotNull String message, @Nullable Throwable cause) {
         super(message, cause);
     }
 }

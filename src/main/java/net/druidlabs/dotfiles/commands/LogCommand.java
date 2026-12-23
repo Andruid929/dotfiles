@@ -24,11 +24,12 @@ public final class LogCommand extends CommandAction {
     @Spec
     CommandSpec spec;
 
-    @Option(names = {"-r", "--read"}, description = "Display the location and then read it")
+    @Option(names = {"-r", "--read"}, description = "Display the location, then the last " + MAX_READABLE_LINES
+            + " lines of the log")
     boolean readLogs = false;
 
-    @Option(names = {"-n", "--lines"}, description = "How many lines to read from the end of the log, with -r: 1 to "
-            + MAX_READABLE_LINES + ", default " + MAX_READABLE_LINES)
+    @Option(names = {"-n", "--lines"},
+            description = "Read this many lines from the end of the log instead: 1 to " + MAX_READABLE_LINES)
     int numberOfLines = MAX_READABLE_LINES;
 
     @Override
@@ -37,13 +38,7 @@ public final class LogCommand extends CommandAction {
                 .getParseResult()
                 .hasMatchedOption("-n");
 
-        if (!readLogs && isNumberSpecified) {
-            UserNotification.notifyFailure("-n only works with -r, as in 'dotfiles log -r -n 50'");
-
-            return ExitCode.USAGE;
-        }
-
-        if (!readLogs) {
+        if (!readLogs && !isNumberSpecified) {
             UserNotification.notify("You can find the log file at '{}'", FilePaths.LOG_FILE);
 
             return ExitCode.OK;

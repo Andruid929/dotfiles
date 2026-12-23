@@ -28,19 +28,19 @@ class DotfileTest {
     }
 
     @Test
-    void constructor_shouldThrowExceptionIfKeyIsBlank() {
+    void constructor_withBlankKey_shouldThrowBlankValueException() {
         assertThrows(BlankValueException.class, () -> new Dotfile("", "content", "/path/to", "file.txt"));
         assertThrows(BlankValueException.class, () -> new Dotfile("  ", "content", "/path/to", "file.txt"));
     }
 
     @Test
-    void constructor_shouldThrowExceptionIfContentIsBlank() {
+    void constructor_withBlankContents_shouldThrowBlankValueException() {
         assertThrows(BlankValueException.class, () -> new Dotfile("key", "", "/path/to", "file.txt"));
         assertThrows(BlankValueException.class, () -> new Dotfile("key", "  ", "/path/to", "file.txt"));
     }
 
     @Test
-    void constructor_shouldThrowExceptionIfFilenameIsBlank() {
+    void constructor_withBlankFilename_shouldThrowBlankValueException() {
         assertThrows(BlankValueException.class, () -> new Dotfile("key", "content", "/path/to", ""));
         assertThrows(BlankValueException.class, () -> new Dotfile("key", "content", "/path/to", "  "));
     }
@@ -83,7 +83,7 @@ class DotfileTest {
     }
 
     @Test
-    void setFilePath_withBlank_ShouldEqualUserHome() {
+    void setFilePath_withBlank_shouldBeTheHomeFolder() {
         Dotfile dotfile = new Dotfile("key", "content", "/old/path", "file.txt");
         dotfile.setFilePath("");
         assertEquals(PathFinder.USER_HOME, dotfile.getFilePath());
@@ -132,7 +132,7 @@ class DotfileTest {
     }
 
     @Test
-    void setKey_shouldThrowExceptionIfKeyIsBlank() {
+    void setKey_withBlank_shouldThrowAndKeepTheKey() {
         Dotfile dotfile = new Dotfile("key", "content", "/path", "file.txt");
         assertThrows(BlankValueException.class, () -> dotfile.setKey(""));
         assertThrows(BlankValueException.class, () -> dotfile.setKey("  "));
@@ -147,7 +147,7 @@ class DotfileTest {
     }
 
     @Test
-    void setFileContents_shouldThrowExceptionIfContentIsBlank() {
+    void setFileContents_withBlank_shouldThrowAndKeepTheContents() {
         Dotfile dotfile = new Dotfile("key", "content", "/path", "file.txt");
         assertThrows(BlankValueException.class, () -> dotfile.setFileContents(""));
         assertThrows(BlankValueException.class, () -> dotfile.setFileContents("  "));
@@ -183,7 +183,7 @@ class DotfileTest {
     }
 
     @Test
-    void setFilename_shouldThrowExceptionIfFilenameIsBlank() {
+    void setFilename_withBlank_shouldThrowAndKeepTheFilename() {
         Dotfile dotfile = new Dotfile("key", "content", "/path", "file.txt");
         assertThrows(BlankValueException.class, () -> dotfile.setFilename(""));
         assertThrows(BlankValueException.class, () -> dotfile.setFilename("  "));

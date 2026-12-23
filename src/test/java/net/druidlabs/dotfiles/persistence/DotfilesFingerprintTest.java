@@ -41,8 +41,11 @@ class DotfilesFingerprintTest {
         return dotfiles.stream().filter(dotfile -> dotfile.getKey().equals(key)).findFirst().orElseThrow();
     }
 
+    /**
+     * So a command that changes nothing, such as {@code list} or {@code view}, never writes the save file.
+     */
     @Test
-    void matches_whenNothingChanged_soListAndViewNeverWrite() throws IOException {
+    void matches_whenNothingChanged_shouldMatch() throws IOException {
         Set<Dotfile> dotfiles = savedSet();
 
         assertTrue(DotfilesFingerprint.of(dotfiles).matches(dotfiles));
@@ -125,7 +128,7 @@ class DotfilesFingerprintTest {
      * nothing leaves it as it is, even when it's read-only.
      */
     @Test
-    void matches_forAHandFormattedSaveFile_whenNothingChanged() throws IOException {
+    void matches_forAHandFormattedSaveFile_shouldMatch() throws IOException {
         Set<Dotfile> dotfiles = loaded("""
                 [
                   {
@@ -141,7 +144,7 @@ class DotfilesFingerprintTest {
     }
 
     @Test
-    void matches_forAFirstRunsEmptySaveFile() throws IOException {
+    void matches_forAFirstRunsEmptySaveFile_shouldMatch() throws IOException {
         Set<Dotfile> dotfiles = loaded("");
 
         assertTrue(DotfilesFingerprint.of(dotfiles).matches(dotfiles));

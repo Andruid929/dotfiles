@@ -19,19 +19,19 @@ import net.druidlabs.dotfiles.sync.exceptions.SyncException;
 class DriveFileUtilTest {
 
     @Test
-    void md5Hex_ofEmptyInput_isDrivesLowerCaseHexForm() {
+    void md5Hex_ofEmptyInput_shouldBeDrivesLowerCaseHexForm() {
         assertEquals("d41d8cd98f00b204e9800998ecf8427e", DriveFileUtil.md5Hex(new byte[0]));
     }
 
     @Test
-    void md5Hex_ofText_matchesKnownDigest() {
+    void md5Hex_ofText_shouldMatchKnownDigest() {
         byte[] bytes = "The quick brown fox jumps over the lazy dog".getBytes(StandardCharsets.UTF_8);
 
         assertEquals("9e107d9d372bb6826bd81d3542a419d6", DriveFileUtil.md5Hex(bytes));
     }
 
     @Test
-    void readSaveFile_atTheLimit_readsEverything() throws Exception {
+    void readSaveFile_atTheLimit_shouldReadEverything() throws Exception {
         byte[] contents = new byte[DriveFileUtil.MAX_SAVE_FILE_BYTES];
 
         assertEquals(contents.length, DriveFileUtil.readSaveFile(new ByteArrayInputStream(contents)).length);
@@ -51,7 +51,7 @@ class DriveFileUtilTest {
     }
 
     @Test
-    void encodeForUpload_atTheLimit_returnsEveryByte() throws Exception {
+    void encodeForUpload_atTheLimit_shouldReturnEveryByte() throws Exception {
         String content = "a".repeat(DriveFileUtil.MAX_SAVE_FILE_BYTES);
 
         assertEquals(DriveFileUtil.MAX_SAVE_FILE_BYTES, DriveFileUtil.encodeForUpload(content).length);

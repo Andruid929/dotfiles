@@ -16,11 +16,11 @@ import picocli.CommandLine.Spec;
 /**
  * Command to locate and optionally read the application log file.
  */
-@Command(name = "log", description = "Show where the log file is, or read its end with -r")
+@Command(name = "log", description = "Show where the log file is, or read its end with -r or -n")
 public final class LogCommand extends CommandAction {
 
     /**
-     * The most lines {@code -r} prints, and how many it prints without {@code -n}.
+     * The most lines the log is read to, and how many {@code -r} reads without {@code -n}.
      */
     private static final int MAX_READABLE_LINES = 200;
 
@@ -31,17 +31,18 @@ public final class LogCommand extends CommandAction {
     CommandSpec spec;
 
     /**
-     * {@code -r}: print the end of the log after its location.
+     * {@code -r}: print the last {@link #MAX_READABLE_LINES} lines of the log after its location.
      */
-    @Option(names = {"-r", "--read"}, description = "Display the location and then read it")
+    @Option(names = {"-r", "--read"}, description = "Display the location, then the last " + MAX_READABLE_LINES
+            + " lines of the log")
     boolean readLogs;
 
     /**
-     * {@code -n}: how many lines {@code -r} prints from the end, from 1 to {@link #MAX_READABLE_LINES}.
+     * {@code -n}: how many lines to print from the end of the log, from 1 to {@link #MAX_READABLE_LINES}. Reads the
+     * log on its own, without {@code -r}, the way {@code tail -n} does.
      */
     @Option(names = {"-n", "--lines"}, paramLabel = "<lines>",
-            description = "How many lines to read from the end of the log, with -r: 1 to " + MAX_READABLE_LINES
-                    + ", default " + MAX_READABLE_LINES)
+            description = "Read this many lines from the end of the log instead: 1 to " + MAX_READABLE_LINES)
     int numberOfLines = MAX_READABLE_LINES;
 
     @Override
@@ -50,13 +51,7 @@ public final class LogCommand extends CommandAction {
                 .getParseResult()
                 .hasMatchedOption("-n");
 
-        if (!readLogs && isNumberSpecified) {
-            UserNotification.notifyFailure("-n only works with -r, as in 'dotfiles log -r -n 50'");
-
-            return ExitCode.USAGE;
-        }
-
-        if (!readLogs) {
+        if (!readLogs && !isNumberSpecified) {
             UserNotification.notify("You can find the log file at '{}'", FilePaths.LOG_FILE);
 
             return ExitCode.OK;

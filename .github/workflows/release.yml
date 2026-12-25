@@ -1,0 +1,96 @@
+name: Release
+
+# Pushing a tag like v1.0.0 builds and tests the jar and creates a draft GitHub release with it, which is published by
+# hand once its notes are written. A pull request into master, or running it by hand (Actions tab -> Run workflow),
+# builds and tests the same jar without releasing anything, so a release can be checked before tagging.
+on:
+  push:
+    tags:
+      - 'v*'
+  pull_request:
+    branches:
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Set up JDK
+        uses: actions/setup-java@v6
+        with:
+          java-version: '25'
+          distribution: 'temurin'
+          cache: maven
+
+      # The jar reports the pom's version (dotfiles --version), so a tag that disagrees with it, or a snapshot, must
+      # stop before anything is released
+      - name: Check the tag matches the pom version
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          pom_version="$(mvn -B help:evaluate -Dexpression=project.version -q -DforceStdout)"
+          tag_version="${GITHUB_REF_NAME#v}"
+
+          if [ "$pom_version" != "$tag_version" ]; then
+            echo "The pom is at version $pom_version but the tag says $tag_version" >&2
+            exit 1
+          fi
+
+          case "$pom_version" in
+            *-SNAPSHOT)
+              echo "The pom is at a snapshot version, $pom_version" >&2
+              exit 1
+              ;;
+          esac
+
+      - name: Build and test
+        run: mvn -B clean verify
+
+      - name: Write the checksum
+        working-directory: target
+        run: sha256sum dotfiles.jar > dotfiles.jar.sha256
+
+      # Handed to the release job, which can write to the repo but never runs the build
+      - name: Keep the jar
+        uses: actions/upload-artifact@v7
+        with:
+          name: dotfiles-jar
+          path: |
+            target/dotfiles.jar
+            target/dotfiles.jar.sha256
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: Create draft release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write #Needed to create the release
+
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: dotfiles-jar
+          path: dist
+
+      # A draft is only visible to the repo's owner so the notes can be written and the jar tried before publishing
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME" dist/dotfiles.jar dist/dotfiles.jar.sha256
+          --repo "$GITHUB_REPOSITORY"
+          --verify-tag
+          --draft
+          --title "dotfiles ${GITHUB_REF_NAME#v}"
+          --notes "Draft: write this release's notes before publishing it."

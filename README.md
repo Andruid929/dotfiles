@@ -23,8 +23,27 @@ to run instead.
 
 ## Installation
 
-dotfiles has no release yet, so build it from source. You need JDK 25 or newer and Maven 3.6.3 or newer; the build
-stops with a message if either is too old.
+Download `dotfiles.jar` from the [latest release](https://github.com/Andruid929/dotfiles/releases/latest). It's the
+only file you need, and it runs on Java 25 or newer (`java -version` shows yours). To check the download, get
+`dotfiles.jar.sha256` from the same release and run `sha256sum -c dotfiles.jar.sha256` beside the jar (on macOS
+`shasum -a 256 -c dotfiles.jar.sha256`); on Windows, `certutil -hashfile dotfiles.jar SHA256` prints the hash to
+compare with the one in that file.
+
+Keep the jar somewhere it won't move and give it a short command. On Linux (and macOS, untested):
+
+```bash
+mkdir -p ~/.local/bin
+cp ~/Downloads/dotfiles.jar ~/.local/bin/
+echo "alias dotfiles='java -jar ~/.local/bin/dotfiles.jar'" >> ~/.bashrc   # or ~/.zshrc
+```
+
+On Windows, put the jar in a folder on your `PATH` with a `dotfiles.cmd` beside it holding
+`@java -jar "%~dp0dotfiles.jar" %*`, where `%~dp0` is the folder the `.cmd` file is in. Open a new terminal
+afterwards, then check it works with `dotfiles --version`.
+
+### Building from source
+
+You need JDK 25 or newer and Maven 3.6.3 or newer; the build stops with a message if either is too old.
 
 ```bash
 git clone https://github.com/Andruid929/dotfiles.git
@@ -32,18 +51,7 @@ cd dotfiles
 mvn package
 ```
 
-This runs the tests and writes `target/dotfiles.jar`, the only file you need to keep. Copy it somewhere it won't move
-and give it a short command. On Linux (and macOS, untested):
-
-```bash
-mkdir -p ~/.local/bin
-cp target/dotfiles.jar ~/.local/bin/
-echo "alias dotfiles='java -jar ~/.local/bin/dotfiles.jar'" >> ~/.bashrc   # or ~/.zshrc
-```
-
-On Windows, put the jar in a folder on your `PATH` with a `dotfiles.cmd` beside it holding
-`@java -jar "%~dp0dotfiles.jar" %*`, where `%~dp0` is the folder the `.cmd` file is in. Open a new terminal
-afterwards, then check it works with `dotfiles --version`.
+This runs the tests and writes `target/dotfiles.jar`, which you install the same way.
 
 ## Commands
 

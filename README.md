@@ -69,7 +69,10 @@ This runs the tests and writes `target/dotfiles.jar`, which you install the same
 
 Every command takes `-h` for its own help. A relative path counts from the folder you run the command in.
 
-## Syncing with Google Drive
+## Syncing with Google Drive (optional)
+
+Everything above works offline, with no account: sync is only for keeping several machines alike, and dotfiles never
+goes online until you set it up.
 
 Sync uses a Google Cloud OAuth client of your own, so your dotfiles only ever go to your own Drive, and dotfiles can
 only see the files it created there. Create the client once, by following the

@@ -141,4 +141,15 @@ mvn test -Dtest=DotfileTest          # run one test class
 java -jar target/dotfiles.jar -h     # run a packaged build
 ```
 
-Day-to-day work happens on the `work` branch, which is merged into `master` through pull requests.
+Day-to-day work happens on the `fixes` branch, which is merged into `master` through pull requests.
+
+## Licence
+
+dotfiles is a personal project, maintained in my free time.
+
+Copyright (C) 2026 Andruid929. Licensed under the GNU Affero General Public License, version 3 or (at your option) any
+later version (`AGPL-3.0-or-later`); see [LICENSE](LICENSE). You can use, change and share it; a changed version you
+share, or run for others over a network, has to come with its source under the same licence.
+
+The jar also contains its dependencies, each under its own licence: they're listed in `THIRD-PARTY.txt` inside the
+jar, with their notices in `META-INF/NOTICE` and the full texts in `META-INF/licenses/`.

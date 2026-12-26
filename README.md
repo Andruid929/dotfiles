@@ -39,7 +39,7 @@ beside it (on macOS `shasum -a 256 -c --ignore-missing SHA256SUMS.txt`); on Wind
 
 Then make the `dotfiles` command available from anywhere, and check it works with `dotfiles --version` in a new
 terminal. To update later, delete the old folder and unpack the new download in its place: your saved dotfiles aren't
-in it.
+in it. On macOS, run the `xattr` line below again afterwards, since the new download has the quarantine flag too.
 
 ### Linux
 
@@ -50,6 +50,9 @@ mkdir -p ~/.local/opt ~/.local/bin
 tar -xzf dotfiles-<version>-linux-x64.tar.gz -C ~/.local/opt
 ln -s ~/.local/opt/dotfiles/bin/dotfiles ~/.local/bin/dotfiles
 ```
+
+If a new terminal says the command isn't found, log out and back in: on Debian and Ubuntu, `~/.local/bin` is only
+added to your `PATH` at login, and only if it already existed then.
 
 ### macOS (experimental)
 

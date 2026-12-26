@@ -21,6 +21,9 @@ dotfiles asks before anything it can't undo: it won't overwrite a file, replace 
 until you answer `y`. The sync commands never ask: like git, they refuse anything that would lose changes and say what
 to run instead.
 
+dotfiles stores everything you save as plain text and encrypts nothing, so think twice before saving files that hold
+secrets (see [Secrets](#secrets)).
+
 ## Installation
 
 Each [release](https://github.com/Andruid929/dotfiles/releases/latest) has a download for each system that comes with
@@ -122,10 +125,10 @@ Every command takes `-h` for its own help. A relative path counts from the folde
 Everything above works offline, with no account: sync is only for keeping several machines alike, and dotfiles never
 goes online until you set it up.
 
-Sync uses a Google Cloud OAuth client of your own, so your dotfiles only ever go to your own Drive, and dotfiles can
-only see the files it created there. Create the client once, by following the
-[Google Drive setup guide](docs/google-drive-setup.md), and keep the file it gives you. Then, on each machine you sync,
-choose Google Drive and log in with that file:
+Sync uses a Google Cloud OAuth client of your own, so your dotfiles only ever go to your own Drive, as plain text like
+everything dotfiles saves, and dotfiles can only see the files it created there. Create the client once, by following
+the [Google Drive setup guide](docs/google-drive-setup.md), and keep the file it gives you. Then, on each machine you
+sync, choose Google Drive and log in with that file:
 
 ```bash
 dotfiles config --set SyncProvider:GDrive

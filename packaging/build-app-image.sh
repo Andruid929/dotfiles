@@ -94,7 +94,7 @@ jpackage_args=(
     --type app-image
     --name "$APP_NAME"
     --app-version "$app_version"
-    --vendor "Druid Labs"
+    --vendor "Druidlabs"
     --description "Saves config files under short keys and puts them back"
     --input target/jpackage-input
     --main-jar "$JAR_NAME"

@@ -6,8 +6,8 @@ Save a file such as `.bashrc` once, and dotfiles keeps a copy of its contents al
 install, or after a bad edit, put it back with one command. To keep several machines alike, push your saved dotfiles to
 your own Google Drive and pull them on the others.
 
-It's tested on Linux and Windows. macOS is untested: it's written to work there (the folders it uses are listed below),
-but nobody has run it on a Mac yet, so treat it as experimental and please report anything that goes wrong.
+It's tested on Linux and Windows. macOS is experimental: its tests pass there and it's written to work (the folders it
+uses are listed below), but nobody has used it on a Mac yet, so please report anything that goes wrong.
 
 ```bash
 dotfiles save -f ~/.bashrc             # keep a copy of ~/.bashrc under the key "bashrc"
@@ -23,13 +23,58 @@ to run instead.
 
 ## Installation
 
-Download `dotfiles.jar` from the [latest release](https://github.com/Andruid929/dotfiles/releases/latest). It's the
-only file you need, and it runs on Java 25 or newer (`java -version` shows yours). To check the download, get
-`dotfiles.jar.sha256` from the same release and run `sha256sum -c dotfiles.jar.sha256` beside the jar (on macOS
-`shasum -a 256 -c dotfiles.jar.sha256`); on Windows, `certutil -hashfile dotfiles.jar SHA256` prints the hash to
-compare with the one in that file.
+Each [release](https://github.com/Andruid929/dotfiles/releases/latest) has a download for each system that comes with
+its own Java runtime, so there's nothing else to install, and the plain jar for anyone who already has Java 25 or newer:
 
-Keep the jar somewhere it won't move and give it a short command. On Linux (and macOS, untested):
+| System | File |
+| --- | --- |
+| Linux (Intel/AMD) | `dotfiles-<version>-linux-x64.tar.gz` |
+| Windows (Intel/AMD) | `dotfiles-<version>-windows-x64.zip` |
+| macOS (Apple Silicon, experimental) | `dotfiles-<version>-macos-arm64.tar.gz` |
+| Any system with Java 25 or newer | `dotfiles.jar` |
+
+To check a download, get `SHA256SUMS.txt` from the same release and run `sha256sum -c --ignore-missing SHA256SUMS.txt`
+beside it (on macOS `shasum -a 256 -c --ignore-missing SHA256SUMS.txt`); on Windows,
+`certutil -hashfile <file> SHA256` prints the hash to compare with that file's line in it.
+
+Then make the `dotfiles` command available from anywhere, and check it works with `dotfiles --version` in a new
+terminal. To update later, delete the old folder and unpack the new download in its place: your saved dotfiles aren't
+in it.
+
+### Linux
+
+Unpack it somewhere permanent and link the launcher into a folder on your `PATH`:
+
+```bash
+mkdir -p ~/.local/opt ~/.local/bin
+tar -xzf dotfiles-<version>-linux-x64.tar.gz -C ~/.local/opt
+ln -s ~/.local/opt/dotfiles/bin/dotfiles ~/.local/bin/dotfiles
+```
+
+### macOS (experimental)
+
+The app isn't signed, so macOS blocks a downloaded copy until its quarantine flag is removed:
+
+```bash
+mkdir -p ~/.local/opt
+tar -xzf dotfiles-<version>-macos-arm64.tar.gz -C ~/.local/opt
+xattr -dr com.apple.quarantine ~/.local/opt/dotfiles.app
+echo 'alias dotfiles="$HOME/.local/opt/dotfiles.app/Contents/MacOS/dotfiles"' >> ~/.zshrc
+```
+
+dotfiles keeps its data in your Documents folder, so macOS may ask whether your terminal can access it.
+
+### Windows
+
+Unpack the zip somewhere permanent, such as `C:\Tools`, then add the unpacked `dotfiles` folder (the one holding
+`dotfiles.exe`) to your `PATH`: open **Edit environment variables for your account**, select **Path**, choose **New**
+and enter the folder's location. The app isn't signed, so SmartScreen may warn the first time it runs: choose
+**More info**, then **Run anyway**. The first `dotfiles login` makes Windows ask whether to allow network access, since
+the login waits for Google's reply on your computer; either answer works.
+
+### With Java (the plain jar)
+
+Keep `dotfiles.jar` somewhere it won't move and give it a short command. On Linux and macOS:
 
 ```bash
 mkdir -p ~/.local/bin
@@ -38,8 +83,7 @@ echo "alias dotfiles='java -jar ~/.local/bin/dotfiles.jar'" >> ~/.bashrc   # or 
 ```
 
 On Windows, put the jar in a folder on your `PATH` with a `dotfiles.cmd` beside it holding
-`@java -jar "%~dp0dotfiles.jar" %*`, where `%~dp0` is the folder the `.cmd` file is in. Open a new terminal
-afterwards, then check it works with `dotfiles --version`.
+`@java -jar "%~dp0dotfiles.jar" %*`, where `%~dp0` is the folder the `.cmd` file is in.
 
 ### Building from source
 
@@ -51,7 +95,8 @@ cd dotfiles
 mvn package
 ```
 
-This runs the tests and writes `target/dotfiles.jar`, which you install the same way.
+This runs the tests and writes `target/dotfiles.jar`, which you set up as the plain jar above.
+`packaging/build-app-image.sh` builds the download for the system it runs on.
 
 ## Commands
 
@@ -163,4 +208,7 @@ later version (`AGPL-3.0-or-later`); see [LICENSE](LICENSE). You can use, change
 share, or run for others over a network, has to come with its source under the same licence.
 
 The jar also contains its dependencies, each under its own licence: they're listed in `THIRD-PARTY.txt` inside the
-jar, with their notices in `META-INF/NOTICE` and the full texts in `META-INF/licenses/`.
+jar, with their notices in `META-INF/NOTICE` and the full texts in `META-INF/licenses/`. The downloads for each system
+also bundle a Java runtime, OpenJDK, licensed under the GPL version 2 with the Classpath Exception; its licences are in
+the runtime's `legal` folder (`lib/runtime/legal/` on Linux, `runtime\legal\` on Windows, under
+`dotfiles.app/Contents/runtime/` on macOS).

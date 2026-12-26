@@ -1,8 +1,10 @@
 name: Release
 
-# Pushing a tag like v1.0.0 builds and tests the jar and creates a draft GitHub release with it, which is published by
-# hand once its notes are written. A pull request into master, or running it by hand (Actions tab -> Run workflow),
-# builds and tests the same jar without releasing anything, so a release can be checked before tagging.
+# Pushing a tag like v1.1.0 builds and tests dotfiles on each OS, packages an app-image for each (with its own Java
+# runtime, so users need no Java), and creates a draft GitHub release with the archives, the plain jar and their
+# checksums, which is published by hand once its notes are written. A pull request into master, or running it by hand
+# (Actions tab -> Run workflow), builds, tests and packages the same files without releasing anything, so a release
+# can be checked before tagging.
 on:
   push:
     tags:
@@ -16,9 +18,14 @@ permissions:
   contents: read
 
 jobs:
-  build:
-    name: Build and test
-    runs-on: ubuntu-latest
+  package:
+    name: Package (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false #One OS failing should not hide whether the others work
+      matrix:
+        #jpackage cannot cross-build, so every OS needs its own runner
+        os: [ubuntu-24.04, windows-latest, macos-15]
 
     steps:
       - name: Checkout code
@@ -31,48 +38,33 @@ jobs:
           distribution: 'temurin'
           cache: maven
 
-      # The jar reports the pom's version (dotfiles --version), so a tag that disagrees with it, or a snapshot, must
-      # stop before anything is released
-      - name: Check the tag matches the pom version
+      # The jar reports the pom's version (dotfiles --version), so the script stops a tag that disagrees with it, or
+      # a snapshot, before anything is released
+      - name: Expect the tag to match the pom version
         if: startsWith(github.ref, 'refs/tags/v')
-        run: |
-          pom_version="$(mvn -B help:evaluate -Dexpression=project.version -q -DforceStdout)"
-          tag_version="${GITHUB_REF_NAME#v}"
+        shell: bash
+        run: echo "EXPECTED_VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
 
-          if [ "$pom_version" != "$tag_version" ]; then
-            echo "The pom is at version $pom_version but the tag says $tag_version" >&2
-            exit 1
-          fi
-
-          case "$pom_version" in
-            *-SNAPSHOT)
-              echo "The pom is at a snapshot version, $pom_version" >&2
-              exit 1
-              ;;
-          esac
-
-      - name: Build and test
-        run: mvn -B clean verify
-
-      - name: Write the checksum
-        working-directory: target
-        run: sha256sum dotfiles.jar > dotfiles.jar.sha256
+      - name: Build, test and package
+        shell: bash
+        run: packaging/build-app-image.sh
 
       # Handed to the release job, which can write to the repo but never runs the build
-      - name: Keep the jar
+      - name: Keep the files
         uses: actions/upload-artifact@v7
         with:
-          name: dotfiles-jar
+          name: dotfiles-${{ matrix.os }}
           path: |
-            target/dotfiles.jar
-            target/dotfiles.jar.sha256
+            target/dist/*.tar.gz
+            target/dist/*.zip
+            target/dist/dotfiles.jar
           if-no-files-found: error
           retention-days: 7
 
   release:
     name: Create draft release
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: build
+    needs: package
     runs-on: ubuntu-latest
     permissions:
       contents: write #Needed to create the release
@@ -80,15 +72,19 @@ jobs:
     steps:
       - uses: actions/download-artifact@v8
         with:
-          name: dotfiles-jar
           path: dist
+          merge-multiple: true #Put every OS's files in one folder instead of one folder per artifact
 
-      # A draft is only visible to the repo's owner so the notes can be written and the jar tried before publishing
+      - name: Write the checksums
+        working-directory: dist
+        run: sha256sum * > SHA256SUMS.txt
+
+      # A draft is only visible to the repo's owner, so the notes can be written and the files tried before publishing
       - name: Create the draft release
         env:
           GH_TOKEN: ${{ github.token }}
         run: >
-          gh release create "$GITHUB_REF_NAME" dist/dotfiles.jar dist/dotfiles.jar.sha256
+          gh release create "$GITHUB_REF_NAME" dist/*
           --repo "$GITHUB_REPOSITORY"
           --verify-tag
           --draft

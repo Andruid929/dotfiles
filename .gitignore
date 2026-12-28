@@ -1,5 +1,17 @@
 # Build & Dependencies
 
+## Common
+# Kept above the tool sections, since a later rule wins and their exceptions (the wrapper jars) must come after these
+*.class
+classes/
+*.jar
+*.war
+*.ear
+*.nar
+*.zip
+*.tar.gz
+*.rar
+
 ## Maven
 target/
 !.mvn/wrapper/maven-wrapper.jar
@@ -16,17 +28,6 @@ build/
 out/
 !**/src/main/**/out/
 !**/src/test/**/out/
-
-## Common
-*.class
-classes/
-*.jar
-*.war
-*.ear
-*.nar
-*.zip
-*.tar.gz
-*.rar
 
 # IDEs
 

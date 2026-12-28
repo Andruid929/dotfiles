@@ -137,6 +137,17 @@ class HashHandlerTest {
     }
 
     @Test
+    void hashDotfiles_shouldDetectDotfileMadeATemplate() throws JsonProcessingException {
+        //'update vimrc --template' changes nothing else, but placing it now needs -p, so another machine must see it
+        List<Dotfile> setup = sampleSetup();
+
+        String before = HashHandler.hashDotfiles(setup);
+        setup.get(1).setTemplate(true);
+
+        assertNotEquals(before, HashHandler.hashDotfiles(setup));
+    }
+
+    @Test
     void hashDotfiles_ofTwoEmptySetups_shouldMatch() throws JsonProcessingException {
         Set<Dotfile> freshInstall = JsonHandler.deserialiseToSet("[]");
 
@@ -180,6 +191,50 @@ class HashHandlerTest {
     void hashDotfiles_shouldMatchWhatEarlierVersionsStored() throws JsonProcessingException {
         assertEquals("7f16cf86d1391b63b64cf5eb396809832a4ca2c7ffece1d07e5b873aa95d3882",
                 HashHandler.hashDotfiles(pinnedSetup()));
+    }
+
+    /**
+     * A dotfile made a template and then turned back ({@code update --template}, then {@code --no-template}) must
+     * hash exactly as it did before, or the snapshot stored before would never match again: a false conflict on the
+     * next sync for a change that was undone.
+     */
+    @Test
+    void hashDotfiles_afterTemplateFlagTurnedOnAndOff_shouldMatchWhatEarlierVersionsStored()
+            throws JsonProcessingException {
+        List<Dotfile> setup = pinnedSetup();
+
+        for (Dotfile dotfile : setup) {
+            dotfile.setTemplate(true);
+            dotfile.setTemplate(false);
+        }
+
+        assertEquals("7f16cf86d1391b63b64cf5eb396809832a4ca2c7ffece1d07e5b873aa95d3882",
+                HashHandler.hashDotfiles(setup));
+    }
+
+    /**
+     * The first snapshots holding a template are stored by 1.2.0, so these pin what it wrote and hashed: the flag
+     * after the other fields, written only when set. The same warning as
+     * {@link #canonicalForm_shouldMatchWhatEarlierVersionsWrote()} applies.
+     */
+    @Test
+    void canonicalForm_withTemplate_shouldMatchWhatTheFirstVersionWithTemplatesWrote() throws JsonProcessingException {
+        String expected = "[{\"key\":\"gitignore\",\"fileContents\":\"target/\\n*.log\\n\",\"filePath\":\"~/project\","
+                + "\"filename\":\".gitignore\",\"template\":true},"
+                + "{\"key\":\"vimrc\",\"fileContents\":\"set number\",\"filePath\":\"~\",\"filename\":\".vimrc\"}]";
+
+        assertEquals(expected, JsonHandler.canonicalSerialiseToJsonString(pinnedSetupWithTemplate()));
+        assertEquals("7b73eb2a108de4b17d2ea8cb098f4b5f7b42ffc8ddb6966fd5b8a1b60a5c1c9a",
+                HashHandler.hashDotfiles(pinnedSetupWithTemplate()));
+    }
+
+    /**
+     * Saved on Windows ({@code ~\project}), so the pinned form also shows the folder written in its short form.
+     */
+    private static List<Dotfile> pinnedSetupWithTemplate() {
+        return List.of(
+                new Dotfile("gitignore", "target/\n*.log\n", "~\\project", ".gitignore", true),
+                new Dotfile("vimrc", "set number", "~", ".vimrc"));
     }
 
     /**

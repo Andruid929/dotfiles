@@ -4,6 +4,8 @@ import static io.github.andruid929.leutils.stringutil.StringFormatter.interpolat
 
 import com.fasterxml.jackson.annotation.JsonCreator;
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.annotation.JsonInclude.Include;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import org.jetbrains.annotations.NotNull;
@@ -58,6 +60,8 @@ public final class Dotfile {
     @NotNull
     private String filename;
 
+    private boolean isTemplate;
+
     /**
      * Creates a new Dotfile entry.
      *
@@ -75,11 +79,18 @@ public final class Dotfile {
             @NotNull @JsonProperty("key") String key,
             @NotNull @JsonProperty("fileContents") String fileContents,
             @NotNull @JsonProperty("filePath") String filePath,
-            @NotNull @JsonProperty("filename") String filename) {
+            @NotNull @JsonProperty("filename") String filename,
+            @JsonProperty("template") boolean isTemplate) {
         this.key = requireKey(key);
         this.fileContents = requireText(fileContents, FILE_CONTENTS_REQUIRED);
         this.shortFilePath = PathUtil.shortenPath(requireFolder(filePath)); //Shorten the path if necessary
         this.filename = requireText(filename, FILENAME_REQUIRED);
+        this.isTemplate = isTemplate;
+    }
+
+    public Dotfile(@NotNull String key, @NotNull String fileContents,
+                   @NotNull String filePath, @NotNull String filename) {
+        this(key, fileContents, filePath, filename, false);
     }
 
     /**
@@ -221,6 +232,15 @@ public final class Dotfile {
         this.shortFilePath = PathUtil.shortenPath(requireFolder(filePath));
     }
 
+    public void setTemplate(boolean isTemplate) {
+        this.isTemplate = isTemplate;
+    }
+
+    @JsonInclude(Include.NON_DEFAULT)
+    public boolean isTemplate() {
+        return isTemplate;
+    }
+
     @Override
     public boolean equals(Object o) {
         if (o == null || getClass() != o.getClass()) return false;
@@ -242,7 +262,7 @@ public final class Dotfile {
      */
     @Override
     public String toString() {
-        return interpolate("Dotfile{key=\"{}\", filepath=\"{}/{}\", content={} characters}", key, shortFilePath,
-                filename, fileContents.length());
+        return interpolate("Dotfile{key=\"{}\", filepath=\"{}/{}\", content={} characters, template={}}", key,
+                shortFilePath, filename, fileContents.length(), isTemplate);
     }
 }

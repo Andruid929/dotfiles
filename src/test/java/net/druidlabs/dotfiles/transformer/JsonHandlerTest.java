@@ -2,6 +2,7 @@ package net.druidlabs.dotfiles.transformer;
 
 import static io.github.andruid929.leutils.stringutil.StringFormatter.interpolate;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -104,6 +105,10 @@ class JsonHandlerTest {
         assertEquals("set number", dotfiles.stream().toList().getFirst().getFileContents());
     }
 
+    /**
+     * Also what lets a build from before templates (1.1.0 and earlier) load a {@code .files} or remote copy that holds
+     * one: it skips {@code "template": true} and loads the template as an ordinary dotfile.
+     */
     @Test
     void deserialise_withFieldFromNewerVersion_shouldLoad() throws JsonProcessingException {
         String jsonString = """
@@ -113,6 +118,65 @@ class JsonHandlerTest {
         Set<Dotfile> dotfiles = JsonHandler.deserialiseToSet(jsonString);
 
         assertEquals(1, dotfiles.size());
+    }
+
+    @Test
+    void deserialise_ofSaveFileFromBeforeTemplates_shouldLoadNoTemplates() throws JsonProcessingException {
+        String savedBy110 = """
+                [{"key":"bashrc","fileContents":"alias ll='ls -alF'","filePath":"~","filename":".bashrc"},
+                {"key":"gitignore","fileContents":"target/","filePath":"~/project","filename":".gitignore"}]
+                """;
+
+        Set<Dotfile> dotfiles = JsonHandler.deserialiseToSet(savedBy110);
+
+        assertEquals(2, dotfiles.size());
+        assertTrue(dotfiles.stream().noneMatch(Dotfile::isTemplate));
+    }
+
+    /**
+     * Writing {@code "template": false} for every ordinary dotfile would change every {@code .files} on its next save,
+     * and every hash with it, so each machine's next sync would report a false conflict.
+     */
+    @Test
+    void serialise_ofDotfileThatIsNotATemplate_shouldLeaveTheFieldOut() throws JsonProcessingException {
+        String json = JsonHandler.serialiseToJsonString(List.of(new Dotfile("vimrc", "set number", "~", ".vimrc")));
+
+        assertEquals("[{\"key\":\"vimrc\",\"fileContents\":\"set number\",\"filePath\":\"~\",\"filename\":\".vimrc\"}]",
+                json);
+    }
+
+    @Test
+    void roundTrip_ofTemplateBesideOrdinaryDotfile_shouldKeepEachFlag() throws JsonProcessingException {
+        Dotfile template = new Dotfile("gitignore", "target/\n", "~/project", ".gitignore", true);
+        Dotfile ordinary = new Dotfile("vimrc", "set number", "~", ".vimrc");
+
+        String json = JsonHandler.serialiseToJsonString(List.of(template, ordinary));
+        Set<Dotfile> reloaded = JsonHandler.deserialiseToSet(json);
+
+        assertTrue(json.contains("\"filename\":\".gitignore\",\"template\":true}"));
+        assertEquals(1, json.split("\"template\"", -1).length - 1);
+        assertTrue(find(reloaded, "gitignore").isTemplate());
+        assertFalse(find(reloaded, "vimrc").isTemplate());
+    }
+
+    /**
+     * Someone editing {@code .files} by hand may write the flag out as {@code false} rather than delete it. It has to
+     * load, and be written back the way dotfiles writes it, without the field.
+     */
+    @Test
+    void deserialise_withTemplateFalseTypedByHand_shouldLoadAndBeWrittenWithoutIt() throws JsonProcessingException {
+        String handEdited = """
+                [{"key": "vimrc", "fileContents": "set nu", "filePath": "~", "filename": ".vimrc", "template": false}]
+                """;
+
+        Set<Dotfile> dotfiles = JsonHandler.deserialiseToSet(handEdited);
+
+        assertFalse(find(dotfiles, "vimrc").isTemplate());
+        assertFalse(JsonHandler.serialiseToJsonString(dotfiles).contains("template"));
+    }
+
+    private static Dotfile find(Set<Dotfile> dotfiles, String key) {
+        return dotfiles.stream().filter(dotfile -> dotfile.getKey().equals(key)).findFirst().orElseThrow();
     }
 
     /**

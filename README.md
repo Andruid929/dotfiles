@@ -183,6 +183,26 @@ you're only retiring.
 
 Saved locations are kept with your home folder as `~`, so the same entry works for another user name or machine.
 
+## How it compares
+
+dotfiles copies each file's contents into one save file and writes them back when you ask: no git repository to
+manage and no symlinks, and sync goes to your own Google Drive. It suits a handful of config files kept alike on a few
+machines. For more than that, another tool is the better choice:
+
+- **chezmoi** keeps your dotfiles in a git repository and applies them to your home folder. Its templates change a
+  file's contents per machine, and it can encrypt files and read from password managers. Choose it for many machines
+  that differ, or to keep your dotfiles in git. (Its templates aren't dotfiles' [templates](#templates), which are
+  files you copy into any folder.)
+- **yadm** is git with your home folder as the work tree, plus per-machine alternates, templates and encryption.
+- **rcm**, **GNU Stow** and **dotbot** keep your dotfiles in a folder, usually a git repository, and symlink them into
+  place, so editing a file edits the repository.
+- **Mackup** backs up application settings to a synced folder such as Dropbox, Google Drive or iCloud, and knows where
+  many apps keep theirs.
+
+The others are older and widely used, and chezmoi supports macOS outright, where dotfiles is still experimental.
+dotfiles is new and maintained by one person in their free time. What it doesn't do: encryption, per-machine
+differences within a file, a history beyond one `undo`, or sync anywhere but Google Drive.
+
 ## Where your data is kept
 
 Everything lives in a `dotfiles` folder inside the `Documents` folder in your home folder (even if your system has

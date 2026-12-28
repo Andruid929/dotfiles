@@ -2,6 +2,8 @@ package net.druidlabs.dotfiles.commands;
 
 import static io.github.andruid929.leutils.stringutil.StringFormatter.interpolate;
 
+import org.jetbrains.annotations.NotNull;
+
 import java.io.IOException;
 import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
@@ -27,7 +29,9 @@ public final class PlaceCommand extends CommandAction {
     @Parameters(index = "0", description = "The key of the file to place")
     String targetKey = null;
 
-    @Option(names = {"-p", "--path"}, description = "Place at this file, or in this folder under the saved filename")
+    @Option(names = {"-p", "--path"},
+            description = "Place at this file, or in this folder under the saved filename (always a folder for a "
+                    + "template)")
     String pathOverride = null;
 
     @Option(names = {"-c", "--create-folders"}, description = "Create any missing folders when placing")
@@ -61,7 +65,9 @@ public final class PlaceCommand extends CommandAction {
             return ExitCode.USAGE;
         }
 
-        Path filePath = validateOverridePath(dotfile.getPathToFile());
+        Path filePath = dotfile.isTemplate()
+                ? templateTarget(dotfile.getFilename())
+                : dotfileTarget(dotfile.getPathToFile());
 
         Path folder = filePath.getParent();
 
@@ -69,6 +75,11 @@ public final class PlaceCommand extends CommandAction {
         if (folder != null && Files.exists(folder) && !Files.isDirectory(folder)) {
             UserNotification.notifyFailure("Cannot place '{}' in '{}' because that's a file, not a folder",
                     filePath.getFileName(), folder);
+
+            if (dotfile.isTemplate()) {
+                UserNotification.notifyFailure("A template goes in the folder '-p' names, under its own filename, "
+                        + "so give '-p' a folder");
+            }
 
             return ExitCode.USAGE;
         }
@@ -87,6 +98,9 @@ public final class PlaceCommand extends CommandAction {
 
             if (pathOverride == null) {
                 UserNotification.notifyFailure("Use '-p' to place it somewhere else");
+
+            } else if (dotfile.isTemplate()) {
+                UserNotification.notifyFailure("Give '-p' another folder to place it in");
 
             } else {
                 UserNotification.notifyFailure("Give '-p' the path of the file to place it under another name");
@@ -168,16 +182,29 @@ public final class PlaceCommand extends CommandAction {
     }
 
     /**
-     * Works out where to place the file, the way {@code cp} treats its destination. Without {@code -p} it is the saved
-     * path. A {@code -p} naming an existing folder ({@code .} included), or ending in a separator, places the saved
-     * filename inside it; anything else is the path of the file itself. A relative path is resolved against the
+     * Works out where to place a template: always inside the folder {@code -p} names, under the saved filename, whether
+     * that folder exists or not and whether {@code -p} ends in a separator or not, since a template has no place of its
+     * own and is never renamed. A {@code -p} naming a file, or a folder that's missing without {@code -c}, is then
+     * refused by the checks on the file's folder. Only called with {@code -p} given.
+     *
+     * @param filename the saved filename.
+     * @return the path to place the template at.
+     */
+    private @NotNull Path templateTarget(String filename) {
+        return Path.of(sanitise(pathOverride)).resolve(filename);
+    }
+
+    /**
+     * Works out where to place an ordinary dotfile, the way {@code cp} treats its destination. Without {@code -p} it is
+     * the saved path. A {@code -p} naming an existing folder ({@code .} included), or ending in a separator, places the
+     * saved filename inside it; anything else is the path of the file itself. A relative path is resolved against the
      * current folder. A {@code -p} ending in a separator that's a file, or a folder that's missing without {@code -c},
      * is then refused by the checks on the file's folder, as {@code cp} refuses it.
      *
      * @param def the saved path.
      * @return the path to place the file at.
      */
-    private Path validateOverridePath(Path def) {
+    private Path dotfileTarget(Path def) {
         if (pathOverride == null) {
             return def;
         }

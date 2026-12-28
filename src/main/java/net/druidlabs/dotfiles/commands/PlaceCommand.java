@@ -52,6 +52,15 @@ public final class PlaceCommand extends CommandAction {
             return ExitCode.USAGE;
         }
 
+        if (dotfile.isTemplate() && pathOverride == null) {
+            UserNotification.notifyFailure("Cannot place '{}' because it's a template, so it has no place of its own",
+                    key);
+            UserNotification.notifyFailure("Use 'dotfiles place {} -p <folder>' to say where it goes, or -p . for "
+                    + "this folder", key);
+
+            return ExitCode.USAGE;
+        }
+
         Path filePath = validateOverridePath(dotfile.getPathToFile());
 
         Path folder = filePath.getParent();

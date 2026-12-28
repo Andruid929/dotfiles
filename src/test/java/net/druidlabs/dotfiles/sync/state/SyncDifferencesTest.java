@@ -9,6 +9,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 
 import org.junit.jupiter.api.Test;
 
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -33,6 +34,16 @@ class SyncDifferencesTest {
 
     private static Dotfile gitconfig() {
         return new Dotfile("gitconfig", "[user]\n\tname = Andrew\n", "~", ".gitconfig");
+    }
+
+    /**
+     * The vimrc made a template and turned back, as {@code update --template} then {@code --no-template} leaves it.
+     */
+    private static Dotfile templateTurnedBack() {
+        Dotfile dotfile = vimrc();
+        dotfile.setTemplate(true);
+        dotfile.setTemplate(false);
+        return dotfile;
     }
 
     private static Set<Dotfile> setOf(Dotfile... dotfiles) {
@@ -110,6 +121,27 @@ class SyncDifferencesTest {
         Dotfile renamed = new Dotfile("vimrc", VIMRC, "~", "_vimrc");
 
         assertEquals(List.of("vimrc"), SyncDifferences.of(setOf(renamed), setOf(vimrc())).getChanged());
+    }
+
+    @Test
+    void of_withDotfileMadeATemplateOnAnotherMachine_shouldBeChanged() {
+        //Same contents, folder and filename, but here 'place' puts it back and there it needs -p, so pushing or
+        //pulling changes how it's placed
+        Dotfile template = new Dotfile("vimrc", VIMRC, "~", ".vimrc", true);
+
+        SyncDifferences differences = SyncDifferences.of(setOf(vimrc(), bashrc()), setOf(template, bashrc()));
+
+        assertEquals(List.of("vimrc"), differences.getChanged());
+        assertEquals(List.of(), differences.getOnlyLocal());
+        assertEquals(List.of(), differences.getOnlyRemote());
+    }
+
+    @Test
+    void of_withTemplateOnBothSides_shouldBeEmpty() {
+        Dotfile here = new Dotfile("gitignore", "target/\n", "~/project", ".gitignore", true);
+        Dotfile there = new Dotfile("gitignore", "target/\n", "~\\project", ".gitignore", true);
+
+        assertTrue(SyncDifferences.of(setOf(here), setOf(there)).isEmpty());
     }
 
     @Test
@@ -205,7 +237,7 @@ class SyncDifferencesTest {
         //A prompt must never say "no differences" for a conflict, nor list any when both sides agree
         Dotfile nvimOnLinux = new Dotfile("nvim", VIMRC, "~/.config/nvim", "init.vim");
 
-        Map<String, List<Set<Dotfile>>> cases = Map.of(
+        Map<String, List<Set<Dotfile>>> cases = new HashMap<>(Map.of(
                 "same", List.of(setOf(bashrc(), vimrc()), setOf(vimrc(), bashrc())),
                 "both empty", List.of(Set.of(), Set.of()),
                 "only local", List.of(setOf(bashrc(), vimrc()), setOf(bashrc())),
@@ -217,7 +249,11 @@ class SyncDifferencesTest {
                 "filename", List.of(setOf(vimrc()), setOf(new Dotfile("vimrc", VIMRC, "~", "_vimrc"))),
                 "windows folder", List.of(setOf(nvimOnLinux),
                         setOf(new Dotfile("nvim", VIMRC, "~\\.config\\nvim", "init.vim"))),
-                "key case", List.of(setOf(bashrc()), setOf(new Dotfile("BASHRC", BASHRC, "~", ".bashrc"))));
+                "key case", List.of(setOf(bashrc()), setOf(new Dotfile("BASHRC", BASHRC, "~", ".bashrc")))));
+
+        //Past Map.of's ten pairs
+        cases.put("template flag", List.of(setOf(vimrc()), setOf(new Dotfile("vimrc", VIMRC, "~", ".vimrc", true))));
+        cases.put("template flag turned off", List.of(setOf(vimrc()), setOf(templateTurnedBack())));
 
         for (Map.Entry<String, List<Set<Dotfile>>> entry : cases.entrySet()) {
             Set<Dotfile> local = entry.getValue().get(0);

@@ -18,10 +18,12 @@ import net.druidlabs.dotfiles.Dotfile;
  * Which dotfiles differ between this machine and the remote copy, by key, so a conflict prompt can show what choosing
  * one side would lose. It reads nothing and knows nothing about providers.
  * <p>
- * Two dotfiles with the same key differ when their contents, folder or filename do. These are the fields that, with
- * the key, make up the canonical form the hashes are taken from, so the differences are empty exactly when both sides
- * hash the same, and a prompt can never show no differences for a conflict. The folder is compared in its short form
- * ({@code ~/} for the home folder, always {@code /}), which is the form the hash is taken from.
+ * Two dotfiles with the same key differ when their contents, folder, filename or template flag do. These are the
+ * fields that, with the key, make up the canonical form the hashes are taken from, so the differences are empty
+ * exactly when both sides hash the same, and a prompt can never show no differences for a conflict. The folder is
+ * compared in its short form ({@code ~/} for the home folder, always {@code /}), which is the form the hash is taken
+ * from, and the flag counts even though the canonical form only holds it when it's set, since a missing flag is
+ * {@code false}.
  * <p>
  * The only way to get one is {@link #of(Set, Set)}, so every instance comes from a real comparison: each list is
  * sorted by key and unmodifiable, and no key is in more than one.
@@ -101,7 +103,7 @@ public final class SyncDifferences {
     }
 
     /**
-     * Gets the keys on both sides whose dotfiles differ in contents, folder or filename.
+     * Gets the keys on both sides whose dotfiles differ in contents, folder, filename or template flag.
      *
      * @return the keys, sorted and unmodifiable.
      */
@@ -121,16 +123,18 @@ public final class SyncDifferences {
     }
 
     /**
-     * Tells whether two dotfiles with the same key hold the same file in the same place.
+     * Tells whether two dotfiles with the same key hold the same file in the same place, as a template on both sides
+     * or on neither.
      *
      * @param local  this machine's dotfile.
      * @param remote the remote copy's dotfile with the same key.
-     * @return {@code true} if the contents, folder and filename are all the same.
+     * @return {@code true} if the contents, folder, filename and template flag are all the same.
      */
     private static boolean isSameFile(@NotNull Dotfile local, @NotNull Dotfile remote) {
         return local.getFileContents().equals(remote.getFileContents())
                 && local.getShortFilePath().equals(remote.getShortFilePath())
-                && local.getFilename().equals(remote.getFilename());
+                && local.getFilename().equals(remote.getFilename())
+                && local.isTemplate() == remote.isTemplate();
     }
 
     /**

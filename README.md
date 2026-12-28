@@ -108,17 +108,36 @@ This runs the tests and writes `target/dotfiles.jar`, which you set up as the pl
 
 | Command | What it does |
 | --- | --- |
-| `save -f <file> [-k <key>]` | Save a file under a new key, made from its filename (`.bashrc` is `bashrc`) unless `-k` gives one |
-| `list` | List every saved dotfile |
+| `save -f <file> [-k <key>] [--template]` | Save a file under a new key, made from its filename (`.bashrc` is `bashrc`) unless `-k` gives one. `--template` saves it as a [template](#templates) |
+| `list [--templates]` | List every saved dotfile, marking templates. `--templates` lists only those |
 | `view <key>` | Show where a dotfile belongs and what's in it |
-| `place <key> [-p <path>] [-c]` | Write a dotfile back to disk. `-p` places it somewhere else (a folder, `.` included, keeps the saved filename), `-c` (`--create-folders`) creates missing folders |
-| `update <key> [-k <new key>] [-p <new path>] [-d]` | Re-read the file into the saved copy, rename it or change where it belongs. `-d` changes the key or path without reading |
+| `place <key> [-p <path>] [-c]` | Write a dotfile back to disk. `-p` places it somewhere else (a folder, `.` included, keeps the saved filename; a template needs `-p`, and it's always a folder), `-c` (`--create-folders`) creates missing folders |
+| `update <key> [-k <new key>] [-p <new path>] [-d] [--[no-]template]` | Re-read the file into the saved copy, rename it or change where it belongs. `-d` changes the key or path without reading. `--template` and `--no-template` make it a template or an ordinary dotfile again, changing nothing else when given alone |
 | `remove <key>` | Forget a dotfile. The file on disk is left alone |
 | `config [-s <key:value>] [-r <key\|all>]` | List, set or reset dotfiles' settings |
 | `log [-r] [-n <lines>]` | Show where the log file is, and with `-r` print its last 200 lines. `-n` prints that many instead, from 1 to 200, with or without `-r` |
 | `purge [-l] [-s] [-a]` | Delete dotfiles' save and log files. `-l` keeps the log, `-s` keeps the save file, `-a` deletes the whole app folder |
 
 Every command takes `-h` for its own help. A relative path counts from the folder you run the command in.
+
+## Templates
+
+Some files have no one home: a `.gitignore` or an `.editorconfig` you copy into each new project. Save one as a
+template, and `place` puts it wherever you say rather than back where it came from:
+
+```bash
+dotfiles save -f ~/projects/app/.gitignore --template   # keep it under the key "gitignore"
+cd ~/projects/new-app
+dotfiles place gitignore -p .                           # write .gitignore here
+```
+
+`place` refuses a template without `-p`, and for a template `-p` is always a folder, which gets the saved filename
+(`-c` creates it if it's missing). Everything else works as for any dotfile: a template still remembers the file it
+was saved from, so `update gitignore` re-reads that file, and `update -p` changes which file that is. To turn a saved
+dotfile into a template, or back, use `update <key> --template` or `--no-template`.
+
+Versions before 1.2.0 load a template as an ordinary dotfile, so a bare `place` there writes it back to the file it
+was saved from.
 
 ## Syncing with Google Drive (optional)
 

@@ -9,6 +9,7 @@ import net.druidlabs.dotfiles.Worker;
 import net.druidlabs.dotfiles.util.UserNotification;
 import picocli.CommandLine.Command;
 import picocli.CommandLine.ExitCode;
+import picocli.CommandLine.Option;
 
 /**
  * Command to list all currently managed dotfiles.
@@ -17,6 +18,9 @@ import picocli.CommandLine.ExitCode;
  */
 @Command(name = "list", description = "List all saved files")
 public final class ListCommand extends CommandAction {
+
+    @Option(names = "--templates", description = "Only list templates")
+    boolean templatesOnly = false;
 
     @Override
     public Integer call() {
@@ -32,8 +36,17 @@ public final class ListCommand extends CommandAction {
         int count = 0;
 
         List<Dotfile> sortedDotfiles = loadedDotfiles.stream()
+                .filter(dotfile -> !templatesOnly || dotfile.isTemplate())
                 .sorted(Comparator.comparing(Dotfile::getKey))
                 .toList();
+
+        //Only --templates can leave nothing here, since a set with no dotfiles at all returned above
+        if (sortedDotfiles.isEmpty()) {
+            UserNotification.notify("No template dotfiles to see here... yet");
+            UserNotification.notify("Use 'dotfiles save -f <file> --template' to save one");
+
+            return ExitCode.OK;
+        }
 
         int keyWidth = sortedDotfiles.stream()
                 .mapToInt(dotfile -> dotfile.getKey().length())
@@ -50,7 +63,12 @@ public final class ListCommand extends CommandAction {
         for (Dotfile dotfile : sortedDotfiles) {
             String formatted = format.formatted(++count, dotfile.getKey(), dotfile.getPathToFile());
 
-            UserNotification.notify(formatted);
+            if (dotfile.isTemplate()) {
+                UserNotification.notify(formatted + " (template)");
+
+            } else {
+                UserNotification.notify(formatted);
+            }
         }
 
         return ExitCode.OK;

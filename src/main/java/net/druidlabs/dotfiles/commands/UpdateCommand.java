@@ -40,6 +40,11 @@ public final class UpdateCommand extends CommandAction {
     @Option(names = {"-d", "--no-read"}, description = "Only change the key or path, without re-reading the file")
     boolean doNotRead = false;
 
+    @Option(names = "--template", negatable = true,
+            description = "Make it a template, which 'place' only puts in a folder named with -p "
+                    + "(--no-template undoes it)")
+    Boolean template = null;
+
     @Override
     public Integer call() {
         String key = sanitiseKey(targetKey);
@@ -53,7 +58,7 @@ public final class UpdateCommand extends CommandAction {
 
         if (isNoOp()) {
             UserNotification.notifyFailure("Nothing to change");
-            UserNotification.notifyFailure("Give -k or -p, or leave out -d to re-read the file");
+            UserNotification.notifyFailure("Give -k, -p or --[no-]template, or leave out -d to re-read the file");
 
             return ExitCode.USAGE;
         }
@@ -126,16 +131,35 @@ public final class UpdateCommand extends CommandAction {
             }
         }
 
-        if (doNotRead && k == null && pathParts == null) {
+        Boolean newTemplate = null;
+
+        if (template != null) {
+            if (template == dotfile.isTemplate()) {
+
+                String message = template ? "'{}' is already a template" : "'{}' isn't a template";
+
+                UserNotification.notify(message, key);
+
+            } else {
+                newTemplate = template;
+            }
+        }
+
+        if (!readsFile() && k == null && pathParts == null && newTemplate == null) {
+            //The flag alone was asked for and it already has it: answered above, as a re-read that finds nothing is
+            if (onlyTheFlag()) {
+                return ExitCode.OK;
+            }
+
             UserNotification.notifyFailure("Nothing to change");
-            UserNotification.notifyFailure("Give -k or -p, or leave out -d to re-read the file");
+            UserNotification.notifyFailure("Give -k, -p or --[no-]template, or leave out -d to re-read the file");
 
             return ExitCode.USAGE;
         }
 
         String contents = null;
 
-        if (!doNotRead) {
+        if (readsFile()) {
             Path fileToRead = pathParts == null ? dotfile.getPathToFile() : Path.of(pathParts[0], pathParts[1]);
 
             //Only the saved path can be a folder here, since -p was checked above: one put there by hand, or by a build
@@ -185,7 +209,7 @@ public final class UpdateCommand extends CommandAction {
             if (contents.equals(dotfile.getFileContents())) {
                 contents = null;
 
-                if (k == null && pathParts == null) {
+                if (k == null && pathParts == null && newTemplate == null) {
                     UserNotification.notify("'{}' is already up to date with '{}'", key, fileToRead);
 
                     return ExitCode.OK;
@@ -226,6 +250,18 @@ public final class UpdateCommand extends CommandAction {
             notifyAndLog("Updated the saved contents of '{}' from '{}'", dotfile.getKey(), dotfile.getPathToFile());
         }
 
+        if (newTemplate != null) {
+            dotfile.setTemplate(newTemplate);
+
+            if (newTemplate) {
+                notifyAndLog("'{}' is a template now, so 'place' needs a folder for it with -p", dotfile.getKey());
+
+            } else {
+                notifyAndLog("'{}' isn't a template anymore, so 'place' puts it back at '{}'", dotfile.getKey(),
+                        dotfile.getPathToFile());
+            }
+        }
+
         return ExitCode.OK;
     }
 
@@ -250,6 +286,18 @@ public final class UpdateCommand extends CommandAction {
     }
 
     private boolean isNoOp() {
-        return doNotRead && newKey == null && pathString == null;
+        return doNotRead && newKey == null && pathString == null && template == null;
+    }
+
+    /**
+     * Whether this update re-reads the file: always, unless {@code -d} says not to or the template flag is the only
+     * change asked for, which only changes the flag.
+     */
+    private boolean readsFile() {
+        return !doNotRead && !onlyTheFlag();
+    }
+
+    private boolean onlyTheFlag() {
+        return template != null && newKey == null && pathString == null;
     }
 }

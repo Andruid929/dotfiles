@@ -31,6 +31,10 @@ public final class SaveCommand extends CommandAction {
     @Option(names = {"-f", "--file"}, required = true, description = "Where the file is located")
     String filePath;
 
+    @Option(names = "--template",
+            description = "Save it as a template, which 'place' only puts in a folder named with -p")
+    boolean template = false;
+
     @Override
     public Integer call() {
         try {
@@ -91,7 +95,7 @@ public final class SaveCommand extends CommandAction {
             String fileLocation = fileAndPath[0];
             String filename = fileAndPath[1];
 
-            Dotfile dotfile = new Dotfile(sanitisedKey, content, fileLocation, filename);
+            Dotfile dotfile = new Dotfile(sanitisedKey, content, fileLocation, filename, template);
 
             Worker.addDotfile(dotfile);
 

@@ -44,6 +44,11 @@ public final class ViewCommand extends CommandAction {
 
         UserNotification.notify(formatData(keyWidth, "Key", "File location"));
         UserNotification.notify(formatData(keyWidth, dotfile.getKey(), dotfile.getPathToFile()));
+
+        if (dotfile.isTemplate()) {
+            UserNotification.notify("A template: place it with -p");
+        }
+
         UserNotification.notify("--------------");
         UserNotification.notify(dotfile.getFileContents());
 
